@@ -19,7 +19,7 @@ function mk(name){const dom=new JSDOM(fs.readFileSync(path.join(SITE,"index.html
   w.HTMLElement.prototype.showPopover=function(){};w.HTMLElement.prototype.hidePopover=function(){};
   w.matchMedia=()=>({matches:true});w.speechSynthesis={speak(){},getVoices:()=>[]};w.SpeechSynthesisUtterance=function(){};w.URL.createObjectURL=()=>"blob:x";
   w.addEventListener("error",e=>{console.log("["+name+"] ERR",e.message)});
-  for(const f of ["js/storage.js","js/net.js","js/app.js"]){const sc=w.document.createElement("script");sc.textContent=fs.readFileSync(path.join(SITE,f),"utf8");w.document.body.append(sc)}
+  for(const f of ["js/vendor/qrcode.js","js/storage.js","js/net.js","js/app.js"]){const sc=w.document.createElement("script");sc.textContent=fs.readFileSync(path.join(SITE,f),"utf8");w.document.body.append(sc)}
   w.eval("ask=async()=>true");w.name=name;return w}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(c,m)=>{console.log((c?"  ✔ ":"  ✘ ")+m);if(!c)fails++};

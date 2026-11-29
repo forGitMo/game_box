@@ -24,7 +24,7 @@ function valid(s){return s&&s.rows>0&&s.step>0&&Array.isArray(s.cats)&&s.cats.le
 let sets,curName;
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY+"-sets"));if(s&&s.all&&valid(s.all[s.cur])){sets=s.all;curName=s.cur;return sets[curName]}}catch(e){}let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}sets={"Beispiel":valid(old)?old:clone(DEF)};curName="Beispiel";return sets[curName]}
 function save(){sets[curName]=cfg;try{localStorage.setItem(KEY+"-sets",JSON.stringify({cur:curName,all:sets}));Store.lsOk(true)}catch(e){Store.lsOk(false);toast("⚠ Speichern fehlgeschlagen – Speicher voll? Exportiere ein Backup (⚙ Einstellungen).")}}
-function fix(){cfg.time=cfg.time>0?cfg.time:30;cfg.fin=cfg.fin||{k:"",q:"",a:""};cfg.cats.forEach(c=>{for(let i=0;i<cfg.rows;i++){const x=c.q[i]||[];c.q[i]=[String(x[0]||""),String(x[1]||""),typeof x[2]==="string"?x[2]:"",typeof x[3]==="string"?x[3]:""]}})}
+function fix(){cfg.time=cfg.time>0?cfg.time:30;cfg.fin=cfg.fin||{k:"",q:"",a:""};cfg.cats.forEach(c=>{for(let i=0;i<cfg.rows;i++){const x=c.q[i]||[];c.q[i]=[String(x[0]||""),String(x[1]||""),typeof x[2]==="string"?x[2]:"",typeof x[3]==="string"?x[3]:"",typeof x[4]==="string"?x[4]:""]}})}
 let cfg=load(),used=new Set(),cur,active=0,tmr,mute=false,ac;
 const SK=KEY+"-state";
 function saveState(){try{localStorage.setItem(SK,JSON.stringify({set:curName,used:[...used],teams,active}))}catch(e){}}
@@ -42,8 +42,8 @@ let teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];
 function view(v){$("game").hidden=v!=="game";$("editor").hidden=v!=="editor";$("toEdit").hidden=v==="editor";$("reset").hidden=$("undo").hidden=$("final").hidden=$("win").hidden=v==="editor";if(v==="editor")drawEditor();else drawBoard();window.scrollTo(0,0)}
 
 function drawBoard(){
-  fix();const b=$("board");b.innerHTML="";
-  b.style.gridTemplateColumns="repeat("+cfg.cats.length+",minmax(84px,1fr))";
+  fix();const b=$("board");b.innerHTML="";$("swipe").hidden=cfg.cats.length<4;
+  b.style.gridTemplateColumns="repeat("+cfg.cats.length+",minmax(96px,1fr))";
   cfg.cats.forEach(c=>{const d=h("div",{className:"cat",textContent:c.n||"–"});d.setAttribute("role","columnheader");b.append(d)});
   for(let r=0;r<cfg.rows;r++)cfg.cats.forEach((c,ci)=>{
     const empty=!c.q[r][0].trim();
@@ -76,15 +76,16 @@ function drawAward(){
     m.onclick=()=>{tm.score-=V();sfx("bad");const dp=$("dlg").firstElementChild;dp.classList.remove("shake");void dp.offsetWidth;dp.classList.add("shake");drawTeams();m.disabled=true};
     a.append(h("div",{},h("span",{textContent:tm.name||"Team"}),...(w?[w]:[]),p,m));
   });
+  const rs=!cur.fin&&JL&&JL.cur&&JL.cur.T&&JL.cur.T.k?jRes():null;if(rs&&rs.win.size){const win=[...rs.win];a.append(h("button",{className:"good",textContent:"🤖 Auto-Wertung: "+win.map(i=>teams[i].name).join(", ")+" (+"+v+")",onclick:()=>{win.forEach(i=>{teams[i].score+=v;jScored(teams[i],false)});sfx("ok");drawTeams();$("dlg").close()}}))}
 }
 async function openClue(c,r){
   cur={c,r};
-  const [q,a,img0,au]=cfg.cats[c].q[r];const img=await imgRef(img0);
+  const [q,a,img0,au]=cfg.cats[c].q[r];const img=await imgRef(img0),T=qtype(cfg.cats[c].q[r]);curT=T;
   $("dlgMeta").textContent=cfg.cats[c].n;$("dlgVal").textContent=cfg.step*(r+1)+" Punkte";
-  $("dlgQ").textContent=q;const im=$("dlgImg");im.hidden=!img;if(img)im.src=img;curAud=au||"";$("audRow").hidden=!curAud;$("aMsg").textContent="";if(curAud)playAudio(curAud);jOpen(cfg.cats[c].n,cfg.step*(r+1),q,a,img,au);$("dlgA").textContent=a||"(keine Antwort eingetragen)";
+  $("dlgQ").textContent=q;showOpts(T,false);const im=$("dlgImg");im.hidden=!img;if(img)im.src=img;curAud=au||"";$("audRow").hidden=!curAud;$("aMsg").textContent="";if(curAud)playAudio(curAud);jOpen(cfg.cats[c].n,cfg.step*(r+1),q,a,img,au,false,T);$("dlgA").textContent=a||"(keine Antwort eingetragen)";
   $("dlgA").hidden=$("award").hidden=true;$("show").hidden=false;$("close").textContent="Zurück (Feld bleibt)";startTimer();sfx("click");$("dlg").showModal();
 }
-$("show").onclick=()=>{jRev();stopTimer();if(!cur.fin){used.add(cur.c+"-"+cur.r);drawBoard();saveState()}$("close").textContent="Zurück zum Brett";$("dlgA").hidden=false;$("show").hidden=true;drawAward();$("award").hidden=false};
+$("show").onclick=()=>{jRev();showOpts(curT,true);stopTimer();if(!cur.fin){used.add(cur.c+"-"+cur.r);drawBoard();saveState()}$("close").textContent="Zurück zum Brett";$("dlgA").hidden=false;$("show").hidden=true;drawAward();$("award").hidden=false};
 $("close").onclick=()=>$("dlg").close();
 $("undo").onclick=()=>{const l=[...used].pop();if(l){used.delete(l);drawBoard();saveState()}};
 let curAud="",curA=null;
@@ -102,7 +103,7 @@ $("dlg").onclose=()=>{stopTimer();stopAudio();jIdle()};
 $("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL("image/jpeg",.7))};im.src=r.result};r.readAsDataURL(file)}
 function openFinal(){const f=cfg.fin;if(!f.q.trim()){ask("Im Editor ist noch keine Finalfrage eingetragen.",{alert:1});return}
-  cur={fin:true,r:0};stopTimer();$("bar").hidden=true;$("dlgImg").hidden=true;$("audRow").hidden=true;$("dlgMeta").textContent="FINALE: "+(f.k||"");$("dlgVal").textContent="Erst Einsätze eintragen";$("dlgQ").textContent=f.q;jOpen("FINALE","Finale",f.q,f.a,"","",true);$("dlgA").textContent=f.a||"(keine Antwort eingetragen)";$("dlgA").hidden=true;$("show").hidden=false;$("close").textContent="Zurück zum Brett";drawAward();$("award").hidden=false;sfx("fan");$("dlg").showModal()}
+  cur={fin:true,r:0};stopTimer();$("bar").hidden=true;$("dlgImg").hidden=true;$("audRow").hidden=true;$("dlgMeta").textContent="FINALE: "+(f.k||"");$("dlgVal").textContent="Erst Einsätze eintragen";$("dlgQ").textContent=f.q;curT=null;$("dlgOpts").hidden=true;jOpen("FINALE","Finale",f.q,f.a,"","",true);$("dlgA").textContent=f.a||"(keine Antwort eingetragen)";$("dlgA").hidden=true;$("show").hidden=false;$("close").textContent="Zurück zum Brett";drawAward();$("award").hidden=false;sfx("fan");$("dlg").showModal()}
 $("final").onclick=openFinal;
 $("time").onchange=()=>{const v=parseInt($("time").value,10);if(v>0){cfg.time=v;save()}};
 [["fk","k"],["fq","q"],["fa","a"]].forEach(([id,k])=>$(id).oninput=()=>{cfg.fin[k]=$(id).value;save()});
@@ -111,6 +112,7 @@ $("setSel").onchange=()=>useSet($("setSel").value);
 $("setNew").onclick=async()=>{const n=((await ask("Name des neuen Sets:",{input:1}))||"").trim();if(!n||sets[n])return;sets[n]={rows:5,step:100,cats:[{n:"Kategorie 1",q:[]}]};useSet(n)};
 $("setDel").onclick=async()=>{const k=Object.keys(sets);if(k.length>1&&await ask("Set „"+curName+"“ löschen?")){delete sets[curName];useSet(Object.keys(sets)[0])}};
 $("imp").onclick=()=>{const rows=$("paste").value.split("\n").map(l=>l.split(/\t|;/)).filter(x=>x.length>=3&&x[0].trim());if(!rows.length){ask("Keine gültigen Zeilen gefunden (Kategorie, Frage, Antwort).",{alert:1});return}const m=new Map();rows.forEach(([c,q,a])=>{c=c.trim();if(!m.has(c))m.set(c,[]);m.get(c).push([q.trim(),a.trim(),""])});cfg.cats=[...m].map(([n,q])=>({n,q}));cfg.rows=Math.min(10,Math.max(...[...m.values()].map(q=>q.length)));fix();save();$("paste").value="";drawEditor()};
+$("moreB").onclick=()=>{const m=$("moreM"),o=m.hidden;m.hidden=!o;$("moreB").setAttribute("aria-expanded",o)};
 document.addEventListener("keydown",e=>{
   if($("dlg").open){if(e.code==="Space"&&!$("show").hidden){e.preventDefault();$("show").click()}return}
   const t=[...document.querySelectorAll(".tile")],i=t.indexOf(document.activeElement);if(i<0)return;
@@ -118,6 +120,28 @@ document.addEventListener("keydown",e=>{
   e.preventDefault();let j=i+d;while(j>=0&&j<t.length&&t[j].disabled)j+=d;if(j>=0&&j<t.length)t[j].focus()});
 $("reset").onclick=async()=>{if(await ask("Neues Spiel starten? Alle Punkte werden zurückgesetzt und alle Felder wieder freigegeben.")){newRound();SOLO={hit:false,fin:false};teams=teams.map((t,i)=>({name:t.name,score:0,uids:t.uids}));drawBoard();drawTeams()}};
 
+/* Fragetypen & Pakete */
+const QP=(n,l)=>({n,q:l.map(x=>[x[0],x[1],"","",x[2]||""])});
+const PACKS={
+ "Filme & Serien":QP("Filme & Serien",[["Welcher Zauberlehrling besucht die Schule Hogwarts?","Harry Potter"],["Wie heißt der Fisch in „Findet Nemo“, der ständig alles vergisst?","Dorie"],["Welcher Regisseur drehte „Jurassic Park“ (1993)?","Steven Spielberg"],["In welchem Film fällt der Satz „Ich bin dein Vater“?","Star Wars – Das Imperium schlägt zurück"],["Welcher Film von 1997 handelt vom Untergang eines Luxusschiffs und gewann elf Oscars?","Titanic"]]),
+ "Musik":QP("Musik",[["Wie viele Saiten hat eine normale Gitarre?","Sechs"],["Welche Band sang „Bohemian Rhapsody“?","Queen"],["Wie lautet der Nachname des „King of Pop“?","Jackson (Michael Jackson)"],["Welcher Komponist schrieb trotz Taubheit die 9. Sinfonie?","Ludwig van Beethoven"],["Aus welcher Stadt kamen die Beatles?","Liverpool"]]),
+ "Tiere":QP("Tiere",[["Welches Tier ist das größte Säugetier der Welt?","Der Blauwal"],["Wie viele Beine hat eine Spinne?","Acht"],["Welcher Vogel kann nicht fliegen und lebt in der Antarktis?","Der Pinguin"],["Wie nennt man ein junges Känguru?","Joey"],["Welches Landtier trägt seine Jungen am längsten aus (etwa 22 Monate)?","Der Elefant"]]),
+ "Sport":QP("Sport",[["Wie viele Spieler eines Teams stehen beim Fußball auf dem Feld?","Elf"],["In welcher Stadt fanden die Olympischen Sommerspiele 2024 statt?","Paris"],["Wie viele Punkte bringt ein Touchdown im American Football (ohne Zusatzpunkt)?","Sechs"],["Wie heißt das berühmte Tennisturnier mit Rasenplätzen in England?","Wimbledon"],["Welches Land gewann die Fußball-WM 2014 in Brasilien?","Deutschland"]]),
+ "Essen & Trinken":QP("Essen & Trinken",[["Aus welchem Land stammt die Pizza?","Italien"],["Was ist die Hauptzutat von Guacamole?","Avocado"],["Wie heißt das japanische Gericht aus Reis und rohem Fisch?","Sushi"],["Welches Gewürz gilt als das teuerste der Welt?","Safran"],["Aus den Samen welcher Pflanze wird Schokolade gemacht?","Kakaobaum"]]),
+ "Technik":QP("Technik",[["Wofür steht die Abkürzung WLAN?","Wireless Local Area Network"],["Wie heißt die bekannteste Suchmaschine mit den bunten Buchstaben?","Google"],["Wie nennt man ein Programm zum Anzeigen von Webseiten?","Browser"],["Welche Firma stellt das iPhone her?","Apple"],["Wie viele Bits hat ein Byte?","Acht"]]),
+ "Multiple Choice":QP("Multiple Choice",[["Welcher Planet ist der Sonne am nächsten?","Merkur","mc:0|Merkur|Venus|Mars|Erde"],["Wie viele Kontinente gibt es?","Sieben","mc:2|Fünf|Sechs|Sieben|Acht"],["Wer malte die Mona Lisa?","Leonardo da Vinci","mc:1|Michelangelo|Leonardo da Vinci|Raffael|Picasso"],["Welche Farbe entsteht aus Blau und Gelb?","Grün","mc:0|Grün|Orange|Lila|Braun"],["Welcher dieser Flüsse fließt durch Berlin?","Spree","mc:3|Rhein|Elbe|Donau|Spree"]]),
+ "Schätzen":QP("Schätzen",[["Wie hoch ist die Zugspitze in Metern?","2962","est"],["Wie viele Knochen hat ein erwachsener Mensch?","206","est"],["In welchem Jahr fiel die Berliner Mauer?","1989","est"],["Wie viele Einwohner hat Deutschland ungefähr (in Millionen)?","84","est"],["Wie lang ist der Äquator ungefähr (in Kilometern)?","40075","est"]])
+};
+const qtype=x=>{const t=(x&&x[4])||"";if(t.startsWith("mc:")){const p=t.slice(3).split("|"),o=p.slice(1).filter(s=>s!=="");return o.length>=2?{k:"mc",ok:Math.min(o.length-1,Math.max(0,+p[0]||0)),opts:o}:{k:""}}return t==="est"?{k:"est"}:{k:""}};
+let curT=null;
+function jRes(){const T=JL&&JL.cur&&JL.cur.T;if(!T||!T.k)return null;const L=LOBS[JL.code]||{members:{}},nm=u=>(L.members[u]||{}).n||"?",win=new Set();
+  if(T.k==="mc"){const by=T.opts.map(()=>[]);Object.entries(JL.picks).forEach(([u,i])=>{by[i].push(nm(u));if(i===T.ok&&JL.teamOf[u]!=null)win.add(JL.teamOf[u])});
+    return{lines:T.opts.map((o,i)=>(i===T.ok?"✔ ":"   ")+String.fromCharCode(65+i)+") "+o+" – "+(by[i].join(", ")||"niemand")),win}}
+  const ans=parseFloat(String(JL.cur.a).replace(",","."));const en=Object.entries(JL.est).map(([u,v])=>({u,v,d:Math.abs(v-ans)})).sort((x,y)=>x.d-y.d);
+  if(en.length&&isFinite(en[0].d))en.filter(e=>e.d===en[0].d).forEach(e=>{if(JL.teamOf[e.u]!=null)win.add(JL.teamOf[e.u])});
+  return{lines:["Antwort: "+JL.cur.a,...en.map((e,i)=>(i===0?"🥇 ":"   ")+nm(e.u)+": "+e.v+" (Abstand "+(isFinite(e.d)?e.d:"?")+")")].concat(en.length?[]:["Noch keine Tipps."]),win}}
+function showOpts(T,rev){const e=$("dlgOpts");if(!T||!T.k){e.hidden=true;return}e.hidden=false;if(rev&&JL){const rs=jRes();if(rs){e.textContent=rs.lines.join("\n");return}}
+  e.textContent=T.k==="mc"?T.opts.map((o,i)=>(rev&&i===T.ok?"✔ ":"")+String.fromCharCode(65+i)+") "+o).join("\n"):"🎯 Schätzfrage: Wer am nächsten an der Zahl liegt, gewinnt."}
 /* Editor */
 function drawEditor(){
   fix();const g=$("cards");g.innerHTML="";$("rowN").textContent=cfg.rows;$("step").value=cfg.step;$("time").value=cfg.time;$("fk").value=cfg.fin.k;$("fq").value=cfg.fin.q;$("fa").value=cfg.fin.a;const ss=$("setSel");ss.innerHTML="";Object.keys(sets).forEach(n=>ss.append(h("option",{textContent:n,value:n,selected:n===curName})));
@@ -127,7 +151,8 @@ function drawEditor(){
     name.oninput=()=>{c.n=name.value;save()};
     const del=h("button",{className:"danger",textContent:"X"});del.setAttribute("aria-label","Kategorie löschen");
     del.onclick=async()=>{if(cfg.cats.length>1&&await ask("Kategorie „"+c.n+"“ löschen?")){cfg.cats.splice(ci,1);save();drawEditor()}};
-    card.append(h("div",{className:"chead"},name,del));
+    const lf=h("button",{textContent:"◀",disabled:ci===0,onclick:()=>{[cfg.cats[ci-1],cfg.cats[ci]]=[cfg.cats[ci],cfg.cats[ci-1]];save();drawEditor()}}),rg=h("button",{textContent:"▶",disabled:ci===cfg.cats.length-1,onclick:()=>{[cfg.cats[ci+1],cfg.cats[ci]]=[cfg.cats[ci],cfg.cats[ci+1]];save();drawEditor()}}),dp=h("button",{textContent:"⧉",onclick:()=>{const k=clone(c);k.n=(k.n||"Kategorie")+" (Kopie)";cfg.cats.splice(ci+1,0,k);save();drawEditor()}});lf.setAttribute("aria-label","Kategorie nach links");rg.setAttribute("aria-label","Kategorie nach rechts");dp.setAttribute("aria-label","Kategorie kopieren");
+    card.append(h("div",{className:"chead"},name,lf,rg,dp,del));
     for(let r=0;r<cfg.rows;r++){
       const q=h("textarea",{value:c.q[r][0],placeholder:"Frage",rows:2});q.setAttribute("aria-label","Frage");
       const a=h("input",{value:c.q[r][1],placeholder:"Antwort"});a.setAttribute("aria-label","Antwort");
@@ -143,11 +168,27 @@ function drawEditor(){
         const id="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{await aPut(id,fl);c.q[r][3]="idb:"+id;save();drawEditor()}catch(e){ask("Das Audio konnte nicht gespeichert werden.",{alert:1})}};
       tt.onchange=()=>{const v=tt.value,m=v.match(/^\s*([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\s*:\s*(.+)$/);c.q[r][3]=m?"tts:"+m[1]+"|"+m[2].trim():"";save();drawEditor();if(v.trim()&&!m)ask("Format: Sprachcode, Doppelpunkt, Text \u2013 zum Beispiel fr-FR: Bonjour",{alert:1})};
       ar.onclick=()=>{c.q[r][3]="";save();drawEditor()};
-      card.append(h("div",{className:"qrow"},h("b",{textContent:cfg.step*(r+1)}),q,a,h("div",{},f,rm),h("div",{},af,tt,ar)));
+      const up=h("button",{textContent:"▲",disabled:r===0,onclick:()=>{[c.q[r-1],c.q[r]]=[c.q[r],c.q[r-1]];save();drawEditor()}}),dn=h("button",{textContent:"▼",disabled:r===cfg.rows-1,onclick:()=>{[c.q[r+1],c.q[r]]=[c.q[r],c.q[r+1]];save();drawEditor()}});up.setAttribute("aria-label","Frage nach oben");dn.setAttribute("aria-label","Frage nach unten");
+      card.append(h("div",{className:"qrow"},h("b",{textContent:cfg.step*(r+1)}),q,a,h("div",{},f,rm),h("div",{},af,tt,ar)),h("div",{className:"tbox"},up,dn,typeBox(c,r)));
     }
     g.append(card);
   });
 }
+function typeBox(c,r){const T=qtype(c.q[r]),w=h("span",{}),sel=h("select",{});sel.setAttribute("aria-label","Fragetyp");
+  [["","Standardfrage"],["mc","Multiple Choice"],["est","Schätzfrage (Zahl)"]].forEach(([v,t])=>sel.append(h("option",{value:v,textContent:t,selected:v===T.k})));
+  sel.onchange=()=>{const v=sel.value;c.q[r][4]=v==="mc"?"mc:0|"+(c.q[r][1]||"Richtig")+"|Falsch 1|Falsch 2|Falsch 3":v==="est"?"est":"";save();drawEditor()};w.append(sel);
+  if(T.k==="mc"){const ins=[],rds=[];for(let i=0;i<4;i++){const rd=h("input",{type:"radio",name:"ok"+c.n+r,checked:i===T.ok}),tx=h("input",{value:T.opts[i]||"",placeholder:"Option "+String.fromCharCode(65+i),maxLength:60});rd.setAttribute("aria-label","Option "+(i+1)+" ist richtig");tx.setAttribute("aria-label","Option "+(i+1));ins.push(tx);rds.push(rd);w.append(rd,tx)}
+    const upd=()=>{const v=ins.map(x=>x.value.replace(/\|/g,"/").trim()),idx=[];v.forEach((s,i)=>{if(s)idx.push(i)});const okI=rds.findIndex(x=>x.checked),ok=Math.max(0,idx.indexOf(okI));c.q[r][4]=idx.length>=2?"mc:"+ok+"|"+idx.map(i=>v[i]).join("|"):"mc:0|"+v.join("|");if(idx.length)c.q[r][1]=v[idx[ok]];save()};
+    ins.forEach(x=>x.oninput=upd);rds.forEach(x=>x.onchange=upd)}
+  else if(T.k==="est")w.append(h("small",{textContent:" Antwort-Feld = Zahl (z. B. 1989)"}));return w}
+$("packAdd").onclick=()=>{const p=PACKS[$("packSel").value];if(!p)return;cfg.cats.push(clone(p));if(cfg.rows<5)cfg.rows=5;fix();save();drawEditor();window.scrollTo(0,document.body.scrollHeight);toast("Paket hinzugefügt: "+p.n)};
+Object.keys(PACKS).forEach(n=>$("packSel").append(h("option",{value:n,textContent:n})));
+const refData=async r=>{if(!r||!r.startsWith("idb:"))return r;try{const b=await aGet(r.slice(4));return b?await blobData(b):""}catch(e){return ""}};
+$("outF").onclick=async()=>{const k=clone(cfg);for(const c of k.cats)for(const q of c.q){q[2]=await refData(q[2]);q[3]=await refData(q[3])}dl("fragenset-"+curName.replace(/[^\w-]+/g,"_")+".json",JSON.stringify({app:"spielebox-set",name:curName,set:k}))};
+$("inF").onclick=()=>$("inFile").click();
+$("inFile").onchange=async()=>{const f=$("inFile").files[0];$("inFile").value="";if(!f)return;try{const o=JSON.parse(await f.text()),s=o&&o.app==="spielebox-set"?o.set:o;if(!valid(s))throw 0;
+  for(const c of s.cats)for(const q of c.q){for(const i of [2,3]){if(typeof q[i]==="string"&&q[i].startsWith("data:")&&(i===3||q[i].startsWith("data:audio"))){const id=(i===3?"a":"i")+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await aPut(id,await(await fetch(q[i])).blob());q[i]="idb:"+id}else if(i===2&&q[i].startsWith("data:image/jpeg")){const id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await aPut(id,await(await fetch(q[i])).blob());q[i]="idb:"+id}}}
+  let n=(o&&o.name)||f.name.replace(/\.json$/,"");while(sets[n])n+=" (neu)";sets[n]=s;useSet(n);toast("Set geladen: "+n)}catch(e){ask("Die Datei ist kein gültiges Fragenset.",{alert:1})}};
 $("toEdit").onclick=()=>view("editor");
 $("startGame").onclick=()=>{newRound();view("game")};
 $("addCat").onclick=()=>{cfg.cats.push({n:"Neue Kategorie",q:[]});fix();save();drawEditor();window.scrollTo(0,document.body.scrollHeight)};
@@ -158,50 +199,82 @@ $("out").onclick=()=>{$("io").value=JSON.stringify(cfg,null,1)};
 $("in").onclick=()=>{try{const s=JSON.parse($("io").value);if(!valid(s))throw 0;cfg=s;fix();save();drawEditor();ask("Fragenset geladen.",{alert:1})}catch(e){ask("Der Text ist kein gültiges Fragenset.",{alert:1})}};
 $("def").onclick=async()=>{if(await ask("Deine Fragen durch die Beispielfragen ersetzen?")){cfg=clone(DEF);save();drawEditor()}};
 
-const WR={Werwolf:"Wacht nachts auf und frisst ein Opfer. Ziel: alle Dorfbewohner besiegen.",Dorfbewohner:"Hat keine Sonderfähigkeit. Ziel: alle Werwölfe finden.",Seherin:"Erfährt jede Nacht die Rolle einer Person.",Hexe:"Hat einen Heil- und einen Gifttrank, je einmal im Spiel.",Jäger:"Nimmt beim Tod eine Person mit in den Tod.",Amor:"Verbindet in der ersten Nacht zwei Liebende. Stirbt eine, stirbt auch die andere."};
-let W=null,wc={names:"",cnt:{Werwolf:2,Seherin:1,Hexe:1,Jäger:0,Amor:0}};
+const WR={Werwolf:"Wacht nachts auf und frisst ein Opfer. Ziel: alle Dorfbewohner besiegen.",Dorfbewohner:"Hat keine Sonderfähigkeit. Ziel: alle Werwölfe finden.",Seherin:"Erfährt jede Nacht die Rolle einer Person.",Hexe:"Hat einen Heil- und einen Gifttrank, je einmal im Spiel.",Jäger:"Nimmt beim Tod eine Person mit in den Tod.",Amor:"Verbindet in der ersten Nacht zwei Liebende. Stirbt eine, stirbt auch die andere.",Urwolf:"Gehört zu den Werwölfen. Einmal im Spiel darf er das Opfer infizieren: Es stirbt nicht, sondern wird selbst zum Werwolf.",Beschützer:"Schützt jede Nacht eine Person vor den Werwölfen, nie zweimal dieselbe hintereinander.",Mädchen:"Spähst nachts durch einen Spalt und bekommst manchmal einen unsicheren Hinweis auf einen Werwolf.",Bürgermeister:"Ist öffentlich bekannt. Seine Stimme zählt bei Abstimmungen doppelt.",Dieb:"Darf in der ersten Nacht eine von zwei übrigen Karten nehmen und tauscht seine Rolle."};
+const RI={Werwolf:["🐺","#a33"],Urwolf:["🐺","#6b0f1a"],Dorfbewohner:["🧑‍🌾","#4a7c2f"],Seherin:["🔮","#6a3fb5"],Hexe:["🧪","#2a7f62"],Jäger:["🏹","#8a5a1f"],Amor:["💘","#d6336c"],Beschützer:["🛡️","#2c6fb7"],Mädchen:["👧","#c27c0e"],Bürgermeister:["🎖️","#9c7a00"],Dieb:["🦝","#555"]};
+const rIco=r=>(RI[r]||["❔"])[0],isWolf=p=>!!p&&(p.r==="Werwolf"||p.r==="Urwolf"||!!p.inf),vw=k=>{const p=W.p.find(p=>W.dev[p.n]===k);return p&&p.r==="Bürgermeister"?2:1},mayorName=()=>{const m=W.p.find(p=>p.r==="Bürgermeister");return m&&m.alive?m.n:""};
+let W=null,wc={names:"",cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}};
 const wwClear=()=>{const b=$("wwBody");b.innerHTML="";return b},wAlive=()=>W.p.filter(x=>x.alive),wHas=r=>W.p.some(x=>x.r===r&&x.alive);
-function paint(v){const b=wwClear();W.last=v;if(W.room&&!v.nr&&W.started)hE({t:"stat",alive:wAlive().map(x=>x.n),dead:W.p.filter(x=>!x.alive).map(x=>x.n),ph:/^Nacht/.test(v.title)?"Nacht":"Tag"});
-  if(!v.nr)b.append(h("p",{className:"hint",textContent:"Lebend ("+wAlive().length+"): "+wAlive().map(x=>x.n+(W.show?" ("+x.r+")":"")+(W.room&&W.dev[x.n]&&OFF.has(W.dev[x.n])?" 📴":"")).join(", ")}));
+function paint(v){const b=wwClear();W.last=v;
+  if(!W.log)W.log=[];const le=v.title+": "+(v.text||"");if(W.log[0]!==le)W.log.unshift(le);W.log.length=Math.min(W.log.length,100);
+  const nt=/^Nacht/.test(v.title||"");document.body.classList.toggle("wnight",nt);document.body.classList.toggle("wday",!nt);
+  if(W.room&&!v.nr&&W.started)hE({t:"stat",alive:wAlive().map(x=>x.n),dead:W.p.filter(x=>!x.alive).map(x=>x.n),ph:nt?"Nacht":"Tag",mayor:mayorName(),paused:!!W.paused,until:W.until?Math.max(1,Math.round((W.until-Date.now())/1000)):0});
+  if(!v.nr){b.append(h("p",{className:"hint",textContent:"Lebend ("+wAlive().length+"): "+wAlive().map(x=>(W.show?rIco(x.r)+" ":"")+x.n+(W.show?" ("+x.r+(x.inf?", infiziert":"")+")":"")+(W.room&&W.dev[x.n]&&OFF.has(W.dev[x.n])?" 📴":"")).join(", ")}));
+    const aw=W.aw;if(aw&&aw.devs.length){const w=W.p.filter(p=>aw.devs.includes(W.dev[p.n])&&!(W.dev[p.n] in aw.got)).map(p=>p.n);if(w.length)b.append(h("p",{className:"hint",textContent:"⏳ Wartet auf: "+w.join(", ")}))}
+    if(W.paused)b.append(h("p",{className:"timer",textContent:"⏸ PAUSE"}));
+    if(W.until&&W.until>Date.now()-60000)b.append(h("div",{className:"timer",id:"wTimer"}))}
   const c=h("div",{className:"panel"},h("h2",{textContent:v.title}),h("p",{className:"wtxt",textContent:v.text||""}));
   [v.picks,v.btns].forEach(l=>{if(l)c.append(h("div",{className:"picks"},...l.map(p=>h("button",{textContent:p.label,onclick:p.cb}))))});
-  b.append(c);if(!v.nr)b.append(h("button",{textContent:W.show?"Rollen verbergen":"Rollen zeigen (Spielleiter)",onclick:()=>{W.show=!W.show;paint(v)}}))}
-function wNight(){W.v=null;W.px=null;W.sv=false;W.steps=[];if(W.night===1&&W.p.some(x=>x.r==="Amor"))W.steps.push("Amor");if(wHas("Seherin"))W.steps.push("Seherin");W.steps.push("Werwolf");if(wHas("Hexe"))W.steps.push("Hexe");W.s=-1;wNext()}
+  b.append(c);if(!v.nr){b.append(h("button",{textContent:W.show?"Rollen verbergen":"Rollen zeigen (Spielleiter)",onclick:()=>{W.show=!W.show;paint(v)}}));wTools(b)}}
+function wTools(b){const d=h("details",{className:"panel",style:"margin-top:14px"},h("summary",{textContent:"🛠 Spielleiter-Werkzeuge"}));d.open=!!W.toolsOpen;d.ontoggle=()=>{W.toolsOpen=d.open};
+  const sp=h("select",{});sp.setAttribute("aria-label","Spieler");W.p.forEach((p,i)=>sp.append(h("option",{value:i,textContent:p.n+(p.alive?"":" †")+" ("+p.r+")",selected:i===(W.selP|0)})));sp.onchange=()=>{W.selP=+sp.value};
+  const sr=h("select",{});sr.setAttribute("aria-label","Rolle");Object.keys(RI).forEach(r=>sr.append(h("option",{value:r,textContent:rIco(r)+" "+r,selected:r===(W.selR||"Dorfbewohner")})));sr.onchange=()=>{W.selR=sr.value};
+  const P=()=>W.p[+sp.value|0];
+  d.append(h("div",{className:"picks"},h("button",{textContent:W.paused?"▶ Fortsetzen":"⏸ Pause",onclick:()=>{W.paused=!W.paused;paint(W.last)}})),
+    sp,sr,h("div",{className:"picks"},
+      h("button",{textContent:"Rolle ändern",onclick:()=>{wsRole(P(),sr.value)}}),
+      h("button",{className:"danger",textContent:"Töten",onclick:()=>wsKill(P())}),
+      h("button",{textContent:"Wiederbeleben",onclick:()=>wsRevive(P())}),
+      h("button",{className:"danger",textContent:"Aus Lobby entfernen",onclick:async()=>{const p=P();if(p&&p.uid&&await ask("„"+p.n+"“ entfernen (kann nicht neu beitreten)?"))removeMember(W.code,p.uid,"kick")}})));
+  if((W.chat||[]).length)d.append(h("h2",{textContent:"Totenchat"}),h("div",{className:"chat",textContent:W.chat.map(m=>m.n+": "+m.t).join("\n"),style:"white-space:pre-line"}));
+  d.append(h("h2",{textContent:"Protokoll"}),h("div",{className:"chat",textContent:(W.log||[]).join("\n"),style:"white-space:pre-line"}));b.append(d)}
+function wsAfter(){const w=wWin();W.h=[];w?wEnd(w):paint(W.last)}
+function wsKill(p){if(!p||!p.alive)return;wDie([p]);W.log.unshift("Spielleiter tötet "+p.n);wsAfter()}
+function wsRevive(p){if(!p||p.alive)return;p.alive=true;hInfo(p,"Der Spielleiter hat dich wiederbelebt.");W.log.unshift("Spielleiter belebt "+p.n+" wieder");paint(W.last)}
+function wsRole(p,r){if(!p||!RI[r])return;p.r=r;if(r!=="Werwolf")p.inf=false;hRole(p);W.p.filter(isWolf).forEach(hRole);W.log.unshift("Spielleiter ändert Rolle von "+p.n+" zu "+r);paint(W.last)}
+setInterval(()=>{const e=$("wTimer");if(e&&W&&W.until){const s=Math.max(0,Math.round((W.until-Date.now())/1000));e.textContent="⏳ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+(s===0?" – Zeit um!":"")}},1000);
+function wNight(){W.v=null;W.px=null;W.sv=false;W.steps=[];W.until=0;W.lastProt=W.prot||null;W.prot=null;W.infect=null;if(W.night===1&&W.p.some(x=>x.r==="Dieb"))W.steps.push("Dieb");if(W.night===1&&W.p.some(x=>x.r==="Amor"))W.steps.push("Amor");if(wHas("Beschützer"))W.steps.push("Beschützer");if(wHas("Seherin"))W.steps.push("Seherin");W.steps.push("Werwolf");if(wHas("Urwolf")&&!W.infUsed)W.steps.push("Urwolf");if(wHas("Hexe"))W.steps.push("Hexe");W.s=-1;wNext()}
 function wNext(){W.s++;if(W.s>=W.steps.length)return wDay();const s=W.steps[W.s],al=wAlive(),T="Nacht "+W.night+" · "+s;
   const pick=(t,l,f)=>wAsk(s,{title:T,text:t,picks:l.map(x=>({label:x.n,cb:()=>f(x)}))},s==="Werwolf");
+  if(s==="Dieb")return wThief(T);if(s==="Beschützer")return pick("Der Beschützer wacht auf und schützt eine Person (nicht dieselbe wie gestern).",al.filter(x=>x!==W.lastProt),x=>{W.prot=x;wNext()});if(s==="Urwolf")return wInfect(T);
   if(s==="Amor")pick("Alle schlafen ein. Amor wacht auf und zeigt auf die erste verliebte Person.",al,a=>pick("Jetzt die zweite verliebte Person.",al.filter(x=>x!==a),b=>{W.lov=[a,b];W.lov.forEach(l=>hInfo(l,"Du bist verliebt in "+W.lov.find(y=>y!==l).n+"."));paint({title:T,text:"Amor zeigt auf "+a.n+" und "+b.n+". Beide öffnen kurz die Augen und erkennen sich.",btns:[{label:"Weiter",cb:wNext}]})}));
-  else if(s==="Seherin")pick("Die Seherin wacht auf und zeigt auf eine Person.",al,x=>paint({title:T,text:(W.p.filter(p=>p.r==="Seherin"&&p.alive).forEach(p=>hInfo(p,x.n+" ist: "+x.r+".")),"")+x.n+" ist: "+x.r+". (Zeige der Seherin Daumen hoch für Werwolf, sonst Daumen runter.)",btns:[{label:"Seherin schläft ein",cb:wNext}]}));
-  else if(s==="Werwolf")pick("Die Werwölfe wachen auf und einigen sich lautlos auf ein Opfer.",al,x=>{W.v=x;wNext()});
+  else if(s==="Seherin")pick("Die Seherin wacht auf und zeigt auf eine Person.",al,x=>paint({title:T,text:(W.p.filter(p=>p.r==="Seherin"&&p.alive).forEach(p=>hInfo(p,x.n+" ist: "+x.r+(x.inf?" (infiziert, jetzt Werwolf)":"")+".")),"")+x.n+" ist: "+x.r+(x.inf?" (infiziert)":"")+". (Zeige der Seherin Daumen hoch für Werwolf, sonst Daumen runter.)",btns:[{label:"Seherin schläft ein",cb:wNext}]}));
+  else if(s==="Werwolf")pick("Die Werwölfe wachen auf und einigen sich lautlos auf ein Opfer.",al,x=>{W.v=x;wGirl();wNext()});
   else{const hx=()=>{const b=[];if(W.heal&&W.v&&!W.sv)b.push({label:"Heiltrank einsetzen ("+W.v.n+" retten)",cb:()=>{W.heal=false;W.sv=true;hx()}});if(W.poison)b.push({label:"Gifttrank einsetzen",cb:()=>pick("Wer soll vergiftet werden?",al.filter(x=>x!==W.px),x=>{W.poison=false;W.px=x;hx()})});b.push({label:"Fertig",cb:wNext});wAsk("Hexe",{title:T,text:"Die Hexe wacht auf. Opfer der Wölfe: "+(W.v?W.v.n:"niemand")+(W.sv?" (gerettet)":"")+(W.px?" · vergiftet: "+W.px.n:""),btns:b})};hx()}}
+function wThief(T){const th=W.p.find(p=>p.r==="Dieb"),[c1,c2]=W.center||["Dorfbewohner","Dorfbewohner"],wr=r=>r==="Werwolf"||r==="Urwolf",forced=wr(c1)&&wr(c2);
+  const tk=i=>{if(i>=0){const nr=W.center[i];W.center[i]="Dieb";th.r=nr}hRole(th);W.p.filter(isWolf).forEach(hRole);paint({title:T,text:"Der Dieb ist jetzt: "+th.r+".",btns:[{label:"Weiter",cb:wNext}]})};
+  wAsk("Dieb",{title:T,text:"Der Dieb darf eine der zwei übrigen Karten nehmen: "+c1+" oder "+c2+(forced?" (muss tauschen, da beide Werwölfe).":"."),btns:[{label:"Nimm: "+c1,cb:()=>tk(0)},{label:"Nimm: "+c2,cb:()=>tk(1)},...(forced?[]:[{label:"Behalte Dieb",cb:()=>tk(-1)}])]})}
+function wInfect(T){if(!W.v)return wNext();wAsk("Urwolf",{title:T,text:"Der Urwolf wacht auf. Opfer: "+W.v.n+". Einmal im Spiel infizieren statt fressen?",btns:[{label:"Infizieren ("+W.v.n+" wird Werwolf)",cb:()=>{W.infUsed=true;W.infect=W.v;wNext()}},{label:"Nicht infizieren",cb:wNext}]})}
+function wGirl(){const g=W.p.find(p=>p.r==="Mädchen"&&p.alive);if(!g)return;const ws=wAlive().filter(isWolf),ot=wAlive().filter(x=>!isWolf(x)&&x!==g),pk=l=>l[Math.floor(Math.random()*l.length)];if(!ws.length&&!ot.length)return;const x=(Math.random()<.6&&ws.length)||!ot.length?pk(ws):pk(ot);hInfo(g,"Du spähst durch einen Spalt und erkennst eine Gestalt: "+x.n+". Du bist dir nicht sicher.")}
 function wDie(l){const out=[],q=[...l];while(q.length){const x=q.shift();if(!x.alive)continue;x.alive=false;if(W.nk&&W.night===1)x.n1=true;hInfo(x,"Du bist gestorben. Du darfst weiter zuschauen, aber nicht mehr mitreden.");out.push(x);if(x.r==="Jäger")W.h.push(x);if(W.lov.includes(x))q.push(...W.lov.filter(y=>y!==x))}return out}
-function wWin(){const a=wAlive(),wo=a.filter(x=>x.r==="Werwolf").length;if(W.lov.length&&a.length===2&&a.every(x=>W.lov.includes(x))&&wo===1)return"Die Liebenden gewinnen!";if(!wo)return"Das Dorf gewinnt!";if(wo>=a.length-wo)return"Die Werwölfe gewinnen!"}
+function wWin(){const a=wAlive(),wo=a.filter(isWolf).length;if(W.lov.length&&a.length===2&&a.every(x=>W.lov.includes(x))&&wo===1)return"Die Liebenden gewinnen!";if(!wo)return"Das Dorf gewinnt!";if(wo>=a.length-wo)return"Die Werwölfe gewinnen!"}
 function wChain(cb){if(W.h.length){const j=W.h.shift();W.hn=j.n;return wAsk("Jäger",{title:"Jäger: "+j.n,text:j.n+" ist gestorben und schießt auf eine Person.",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);paint({title:"Jäger-Schuss",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(cb)}]})}}))})}const w=wWin();w?wEnd(w):cb()}
-function wDay(){const l=[];if(W.v&&!W.sv)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;paint({title:"Tag "+W.night,text:o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.",btns:[{label:"Weiter",cb:()=>wChain(wVote)}]})}
-function wVote(){const nx=()=>{W.night++;wNight()};wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
-function wEnd(t){W.over=true;wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
+function wDay(){const l=[];if(W.infect&&!W.sv&&W.infect.alive&&!isWolf(W.infect)){W.infect.inf=true;hInfo(W.infect,"Der Urwolf hat dich infiziert. Du bist jetzt ein Werwolf!");W.p.filter(isWolf).forEach(hRole)}if(W.v&&!W.sv&&W.v!==W.prot&&W.v!==W.infect)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;paint({title:"Tag "+W.night,text:o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.",btns:[{label:"Weiter",cb:()=>wChain(wVote)}]})}
+function wVote(){W.until=W.disc?Date.now()+W.disc*1000:0;const nx=()=>{W.night++;wNight()};wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
+function wEnd(t){W.over=true;wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>{const c=W.code;W=null;admStart(c)}},{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
 const hE=d=>{if(!W||!W.room||!HOSTS[W.code])return;const to=d.to===undefined?null:[].concat(d.to),tg=to||W.p.map(p=>W.dev[p.n]).filter(Boolean);
   tg.forEach(u=>{const x=IBX[u]=IBX[u]||{};
     if(d.t==="role")x.role={role:d.role,txt:d.txt,mates:d.mates,n:d.n};else if(d.t==="ask")x.ask={id:d.id,title:d.title,txt:d.txt,opts:d.opts};else if(d.t==="clear")delete x.ask;
-    else if(d.t==="info")x.log=[d.txt,...(x.log||[])].slice(0,5);else if(d.t==="stat")x.stat={alive:d.alive,dead:d.dead,ph:d.ph};else if(d.t==="end")x.end={txt:d.txt,roles:d.roles,me:(W.endme||{})[u]};
+    else if(d.t==="info")x.log=[d.txt,...(x.log||[])].slice(0,5);else if(d.t==="stat")x.stat={alive:d.alive,dead:d.dead,ph:d.ph,mayor:d.mayor,paused:d.paused,until:d.until};else if(d.t==="end")x.end={txt:d.txt,roles:d.roles,me:(W.endme||{})[u]};
     ibSet(u,{})})};
 const hInfo=(p,t)=>{if(W&&W.room&&W.dev[p.n])hE({t:"info",to:W.dev[p.n],txt:t,nk:!!(W.nk&&W.night===1)})};
-function hRole(p){if(W.room&&W.dev[p.n])hE({t:"role",to:W.dev[p.n],n:p.n,role:p.r,txt:WR[p.r],mates:p.r==="Werwolf"?W.p.filter(x=>x.r==="Werwolf"&&x!==p).map(x=>x.n):[]})}
+function hRole(p){if(W.room&&W.dev[p.n])hE({t:"role",to:W.dev[p.n],n:p.n,role:p.r,txt:WR[p.r],mates:isWolf(p)?W.p.filter(x=>isWolf(x)&&x!==p).map(x=>x.n):[]})}
 function wClr(){const a=W.aw;W.aw=null;if(a&&a.devs.length)hE({t:"clear",to:a.devs})}
 function wAsk(role,v,vote){if(!W.room)return paint(v);
   const np=(v.picks||[]).length,opts=[...(v.picks||[]),...(v.btns||[])].map(o=>({label:o.label,cb:()=>{wClr();o.cb()}}));
-  const who=role==="*"?W.p.filter(p=>p.alive):role==="Jäger"?W.p.filter(p=>p.n===W.hn):W.p.filter(p=>p.alive&&p.r===role),devs=who.filter(p=>W.dev[p.n]).map(p=>W.dev[p.n]);
+  const who=role==="*"?W.p.filter(p=>p.alive):role==="Jäger"?W.p.filter(p=>p.n===W.hn):W.p.filter(p=>p.alive&&(role==="Werwolf"?isWolf(p):p.r===role)),devs=who.filter(p=>W.dev[p.n]).map(p=>W.dev[p.n]);
   W.aw={id:++W.aid,v,opts,devs,vote,got:{},all:who.length>0&&who.every(p=>W.dev[p.n])};
   if(devs.length)hE({t:"ask",to:devs,id:W.aw.id,title:v.title,txt:v.text,opts:opts.map(o=>o.label)});
   paint({...v,picks:v.picks&&opts.slice(0,np),btns:v.btns&&opts.slice(np)})}
-function wAct(d){const a=W&&W.aw;if(!a||d.id!==a.id||!a.devs.includes(d.pid)||!(d.i>=0&&d.i<a.opts.length))return;
+function wAct(d){const a=W&&W.aw;if(W&&W.paused)return;if(!a||d.id!==a.id||!a.devs.includes(d.pid)||!(d.i>=0&&d.i<a.opts.length))return;
   if(!a.vote){a.opts[d.i].cb();return}
-  a.got[d.pid]=d.i;const n=a.opts.map((_,i)=>Object.values(a.got).filter(x=>x===i).length),mx=Math.max(...n),np=(a.v.picks||[]).length,pn=k=>(W.p.find(p=>W.dev[p.n]===k)||{}).n;
+  a.got[d.pid]=d.i;const n=a.opts.map((_,i)=>Object.entries(a.got).filter(([k,x])=>x===i).reduce((s,[k])=>s+vw(k),0)),mx=Math.max(...n),np=(a.v.picks||[]).length,pn=k=>(W.p.find(p=>W.dev[p.n]===k)||{}).n;
   paint({...a.v,text:(a.v.text||"")+"\nStimmen: "+Object.entries(a.got).map(([k,i])=>pn(k)+" → "+a.opts[i].label).join(", "),picks:a.v.picks&&a.opts.slice(0,np),btns:a.v.btns&&a.opts.slice(np)});
   if(a.all&&Object.keys(a.got).length>=a.devs.length&&n.filter(x=>x===mx).length===1)a.opts[n.indexOf(mx)].cb()}
 function wStart(){const N=W.p.length,s=Object.values(wc.cnt).reduce((a,c)=>a+c,0);
   if(N<4||N<s){ask(N<4?"Es braucht mindestens 4 Spieler.":"Es gibt mehr Sonderrollen ("+s+") als Spieler ("+N+"). Starte ein neues Spiel mit weniger Rollen oder warte auf mehr Spieler.",{alert:1});return}
-  const a=[];for(const r in wc.cnt)for(let i=0;i<wc.cnt[r];i++)a.push(r);while(a.length<N)a.push("Dorfbewohner");
+  const D=wc.cnt.Dieb>0?1:0,a=[];for(const r in wc.cnt)if(r!=="Dieb")for(let i=0;i<wc.cnt[r];i++)a.push(r);while(a.length<N-D+(D?2:0))a.push("Dorfbewohner");
   for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  W.center=D?a.splice(N-1,2):[];if(D){a.push("Dieb");for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
   W.p.forEach((p,i)=>p.r=a[i]);W.started=true;W.p.forEach(hRole);wNight()}
 const AVS=["🦊","🐸","🐼","🦁","🐙","🦄","🐧","🐲","🤖","👻","🐝","🦉"],COLS=["#e74c3c","#3498db","#2ecc71","#f1c40f","#9b59b6","#e67e22"];
 const chipsEl=ps=>h("div",{},...(ps||[]).map(p=>h("span",{className:"chip",textContent:(p.av||"🙂")+" "+p.n,style:"--c:"+(/^#[0-9a-f]{6}$/i.test(p.col||"")?p.col:"#000")})));
@@ -223,6 +296,7 @@ let LOBS={},IBX={},UCODE={},HOSTS={},OFF=new Set(),ADM={code:null,man:null},JL=n
 const GN={jeo:"Jeopardy",ww:"Werwolf"},CODEA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const mkCode=()=>{let c="";for(let i=0;i<6;i++)c+=CODEA[Math.floor(Math.random()*CODEA.length)];return c};
 const inviteLink=c=>location.href.split("#")[0]+"#j-"+c,shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const normCode=s=>{s=String(s||"");const m=/#?j-([A-Za-z0-9]{4,8})/i.exec(s);return(m?m[1]:s).replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,8)};
 let PRE=(m=>m?{code:m[1].toUpperCase()}:null)(/^#j-([A-Za-z0-9]{4,8})$/.exec(location.hash));
 const ACH=[["first","Erster Treffer","Eine Jeopardy-Frage richtig beantwortet."],["god","Quiz-Gott","Ein Jeopardy-Spiel mit 2000+ Punkten gewonnen."],["finale","Finale-Held","Eine Finalfrage richtig beantwortet."],["wolf","Rudelführer","Als Werwolf gewonnen."],["hero","Dorfheld","Als Dorfbewohner oder Sonderrolle gewonnen."],["depp","Dorfdepp","In der ersten Nacht gestorben."],["streak","Siegesserie","3 Werwolf-Siege in Folge."],["vet","Stammgast","10 Spiele gespielt."]];
 const cp=t=>{try{navigator.clipboard.writeText(t).then(()=>toast("Kopiert"),()=>ask(t,{alert:1}))}catch(e){ask(t,{alert:1})}};
@@ -246,11 +320,18 @@ function sendState(u){const H=HOSTS[UCODE[u]];if(H)H.send(u,{t:"state",s:IBX[u]|
 function ibSet(u,patch){IBX[u]=Object.assign(IBX[u]||{},patch);clearTimeout(ibSet.t[u]);ibSet.t[u]=setTimeout(()=>sendState(u),60)}
 ibSet.t={};
 const baseOf=c=>{const L=LOBS[c];return{code:c,game:L.game,status:L.status,max:L.max,members:Object.entries(L.members||{}).map(([u,m])=>({n:m.n,av:m.av,col:m.col,on:!OFF.has(u)}))}};
-function ibLobby(c){const L=LOBS[c];if(!L)return;Object.keys(L.members||{}).forEach(u=>ibSet(u,{lob:baseOf(c)}))}
+function hostSave(){clearTimeout(hostSave.t);hostSave.t=setTimeout(()=>{const o={};Object.entries(LOBS).forEach(([c,L])=>{o[c]={game:L.game,max:L.max,status:L.status,members:L.members,banned:L.banned,created:L.created,offline:L.offline,settings:L.settings}});Store.lsSet("-hostsave",o)},300)}
+async function restoreHost(code){const s=Store.lsGet("-hostsave",{})[code];if(!s||LOBS[code])return;let H=null;
+  for(let i=0;i<4&&!H;i++){try{H=await Net.host(code,hostCb(code),{offline:!!s.offline})}catch(e){if(e&&e.type==="unavailable-id"){await new Promise(r=>setTimeout(r,2500));continue}return ask(netErr(e),{alert:1})}}
+  if(!H)return ask("Der Code ist noch belegt (alte Verbindung). Warte etwa eine Minute und versuche es erneut.",{alert:1});
+  HOSTS[code]=H;LOBS[code]=Object.assign({},s,{status:"open"});
+  if(s.status==="running"&&s.game==="jeo"&&restore()&&teams.some(t=>(t.uids||[]).length)){JL={code,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>(t.uids||[]).forEach(u=>JL.teamOf[u]=i));LOBS[code].status="running";drawBoard();drawTeams()}
+  Object.keys(s.members||{}).forEach(u=>{IBX[u]={};UCODE[u]=code;OFF.add(u);LAST[u]=Date.now()});ibLobby(code);admOpen(code);toast("Lobby wiederhergestellt – Spieler verbinden sich automatisch neu"+(s.status==="running"&&s.game==="ww"?". Die Werwolf-Runde muss neu gestartet werden.":"."))}
+function ibLobby(c){const L=LOBS[c];if(!L)return;hostSave();Object.keys(L.members||{}).forEach(u=>ibSet(u,{lob:baseOf(c)}))}
 function lbUpd(c,fn){if(!LOBS[c])return;fn(LOBS[c]);ibLobby(c);if(!$("adm").hidden)admDraw()}
 const setStatus=(c,st)=>lbUpd(c,x=>{x.status=st});
 const hostCb=code=>({onMsg:(pid,d)=>onMsg(code,pid,d),
-  onStatus:(pid,on)=>{UCODE[pid]=code;on?OFF.delete(pid):OFF.add(pid);const L=LOBS[code];if(L&&L.members&&L.members[pid]){ibLobby(code);if(!$("adm").hidden)admDraw();if(W&&W.code===code&&W.last&&!$("ww").hidden)paint(W.last)}},
+  onBroker:ok=>{BROK[code]=ok;if(!$("adm").hidden)admDraw()},onStatus:(pid,on)=>{UCODE[pid]=code;on?OFF.delete(pid):(OFF.add(pid),LAST[pid]=Date.now());const L=LOBS[code];if(L&&L.members&&L.members[pid]){ibLobby(code);if(!$("adm").hidden)admDraw();if(W&&W.code===code&&W.last&&!$("ww").hidden)paint(W.last)}},
   onError:e=>toast("Verbindungsproblem: "+((e&&e.type)||"Fehler"))});
 function onMsg(code,pid,d){UCODE[pid]=code;const L=LOBS[code];if(!L)return;
   if(d.t==="hello"){if(!L.members[pid])IBX[pid]={};ibSet(pid,{});if(L.members[pid])ibLobby(code)}
@@ -272,16 +353,21 @@ function removeMember(c,u,why){const L=LOBS[c];if(!L||!L.members||!L.members[u])
   ibLobby(c);if(!$("adm").hidden)admDraw()}
 function onAct(uid,code,d){
   if(d.k==="act"&&W&&W.code===code&&W.started&&Number.isInteger(d.id)&&Number.isInteger(d.i))wAct({pid:uid,id:d.id,i:d.i});
+  else if(d.k==="chat"&&W&&W.code===code&&W.started&&typeof d.text==="string"){const p=W.p.find(x=>x.uid===uid);if(p&&!p.alive){W.chat=[{n:p.n,t:d.text.slice(0,140)},...(W.chat||[])].slice(0,30);W.p.filter(x=>!x.alive&&x.uid).forEach(x=>ibSet(x.uid,{chat:W.chat}));if(!$("ww").hidden&&W.last)paint(W.last)}}
+  else if((d.k==="pick"||d.k==="est")&&JL&&JL.code===code&&JL.open&&d.cid===JL.cid&&JL.teamOf[uid]!=null&&JL.cur&&JL.cur.T){const T=JL.cur.T;
+    if(d.k==="pick"&&T.k==="mc"&&Number.isInteger(d.i)&&d.i>=0&&d.i<T.opts.length)JL.picks[uid]=d.i;else if(d.k==="est"&&T.k==="est"&&typeof d.v==="number"&&isFinite(d.v))JL.est[uid]=d.v;else return;
+    const n=Object.keys(T.k==="mc"?JL.picks:JL.est).length;$("buzzMsg").hidden=false;$("buzzMsg").textContent="📝 "+n+"/"+Object.keys(JL.teamOf).length+" haben geantwortet"}
   else if(d.k==="buzz"&&JL&&JL.code===code&&JL.open&&d.cid===JL.cid&&JL.teamOf[uid]!=null&&!JL.buzz.includes(uid)){JL.buzz.push(uid);
     if(JL.buzz.length===1){const L=LOBS[JL.code],ti=JL.teamOf[uid],nm=((L&&L.members||{})[uid]||{}).n||"?";active=ti;drawTeams();$("buzzMsg").hidden=false;$("buzzMsg").textContent="🔔 "+nm+" ("+teams[ti].name+") hat zuerst gebuzzert!";sfx("ok");jPush({ph:"lock",cid:JL.cid,by:nm,q:JL.last.q,cat:JL.last.cat,val:JL.last.val})}}}
 /* ---- Werwolf-Spielende: Ergebnis pro Spieler bestimmen, der Spieler speichert es lokal ---- */
 function wwStats(t){if(!W)return;const wo=/Werwölfe/.test(t),vi=/Dorf/.test(t),lv=/Liebenden/.test(t);W.eid="w"+Date.now();W.endme={};
-  W.p.forEach(p=>{const win=lv?W.lov.includes(p):(p.r==="Werwolf"?wo:vi),ach=[];if(win)ach.push(p.r==="Werwolf"?"wolf":"hero");if(p.n1)ach.push("depp");W.endme[p.uid]={id:W.eid,game:"ww",win,info:"Rolle: "+p.r,ach}});setStatus(W.code,"open")}
+  W.p.forEach(p=>{const win=lv?W.lov.includes(p):(isWolf(p)?wo:vi),ach=[];if(win)ach.push(isWolf(p)?"wolf":"hero");if(p.n1)ach.push("depp");W.endme[p.uid]={id:W.eid,game:"ww",win,info:"Rolle: "+p.r,ach}});setStatus(W.code,"open")}
 /* ---- Jeopardy-Lobby: Daten an Spieler ---- */
-function jPush(x){if(!JL)return;JL.last=x;const tm=teams.map(t=>({n:t.name,s:t.score}));Object.entries(JL.teamOf).forEach(([u,ti])=>ibSet(u,{jeo:Object.assign({},x,{teams:tm,my:ti})}))}
+function jPush(x,per){if(!JL)return;if(per!==undefined)JL.per=per;else if(x!==JL.last)JL.per=null;JL.last=x;const tm=teams.map(t=>({n:t.name,s:t.score}));Object.entries(JL.teamOf).forEach(([u,ti])=>ibSet(u,{jeo:Object.assign({},x,JL.per?JL.per(u):{},{teams:tm,my:ti})}))}
 const jSync=()=>{if(JL)jPush(JL.last)};
-function jOpen(cat,val,q,a,img,au,fin){if(!JL)return;JL.cid++;JL.buzz=[];JL.open=!fin;JL.cur={a};$("buzzMsg").hidden=true;jPush({ph:"q",cid:JL.cid,cat,val,q,img:img&&img.length<150000?img:"",tts:au&&au.startsWith("tts:")?au:"",nb:!!fin})}
-function jRev(){if(!JL||!JL.cur)return;JL.open=false;jPush({ph:"rev",cid:JL.cid,a:JL.cur.a||"",q:JL.last.q,cat:JL.last.cat,val:JL.last.val})}
+function jOpen(cat,val,q,a,img,au,fin,T){if(!JL)return;T=T||{k:""};JL.cid++;JL.buzz=[];JL.picks={};JL.est={};JL.per=null;JL.open=!fin;JL.cur={a,T};$("buzzMsg").hidden=true;jPush({ph:"q",cid:JL.cid,cat,val,q,img:img&&img.length<150000?img:"",tts:au&&au.startsWith("tts:")?au:"",nb:!!fin,ty:T.k,opts:T.k==="mc"?T.opts:undefined},null)}
+function jRev(){if(!JL||!JL.cur)return;JL.open=false;const T=JL.cur.T||{k:""},per=T.k==="mc"?u=>({mine:{k:"mc",pick:JL.picks[u],ok:JL.picks[u]===T.ok}}):T.k==="est"?u=>({mine:{k:"est",v:JL.est[u]}}):null;
+  jPush({ph:"rev",cid:JL.cid,a:JL.cur.a||"",q:JL.last.q,cat:JL.last.cat,val:JL.last.val,ty:T.k,opts:T.k==="mc"?T.opts:undefined},per)}
 function jIdle(){if(!JL)return;JL.open=false;$("buzzMsg").hidden=true;jPush({ph:"idle"})}
 function jScored(tm,fin){if(!JL){SOLO.hit=true;if(fin)SOLO.fin=true;return}(tm.uids||[]).forEach(u=>{JL.hit.add(u);if(fin)JL.fin.add(u)})}
 $("win").onclick=async()=>{const r=[...teams].sort((a,b)=>b.score-a.score),m=r[0].score,top=r.filter(t=>t.score===m);sfx("fan");confetti(3500);
@@ -310,21 +396,24 @@ async function admCreate(g,max){let code=null,H=null,offline=false;
     if(!await ask(netErr(e)+"\nDu kannst die Lobby trotzdem nur mit manueller Verbindung (Copy-Paste) erstellen. Fortfahren?"))return;
     code=c;offline=true;H=await Net.host(c,hostCb(c),{offline:true});break}}
   if(!H)return ask("Es konnte kein freier Code reserviert werden. Bitte versuche es nochmal.",{alert:1});
-  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="ww"?{cnt:{Werwolf:2,Seherin:1,Hexe:1,Jäger:0,Amor:0}}:{set:curName,teams:0}};admOpen(code)}
+  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="ww"?{disc:0,cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}}:{set:curName,teams:0}};admOpen(code)}
+function qrEl(link){const w=h("div",{className:"qr"});try{const q=qrcode(0,"M");q.addData(link);q.make();w.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});w.setAttribute("role","img");w.setAttribute("aria-label","QR-Code zum Einladungslink")}catch(e){w.hidden=true}return w}
+const LAST={},BROK={};
 function admLobby(b,c,L){const run=L.status==="running",mem=Object.entries(L.members||{}),link=inviteLink(c);
   b.append(h("div",{className:"panel"},h("h2",{textContent:GN[L.game]+"-Lobby · Code "+c}),h("p",{className:"wtxt",textContent:L.offline?"Diese Lobby hat keinen Vermittler. Spieler müssen manuell hinzugefügt werden.":"Einladungslink:\n"+link}),
-    h("div",{className:"picks"},...(L.offline?[]:[h("button",{textContent:"📋 Code kopieren",onclick:()=>cp(c)}),h("button",{textContent:"🔗 Link kopieren",onclick:()=>cp(link)})]),h("button",{textContent:"← Alle Lobbys",onclick:()=>admOpen(null)}))));
+    L.offline?"":qrEl(link),h("div",{className:"picks"},...(L.offline?[]:[navigator.share?h("button",{textContent:"📤 Teilen",onclick:()=>navigator.share({title:"Spielebox",text:"Komm in meine Lobby! Code: "+c,url:link}).catch(()=>{})}):"",h("button",{textContent:"📋 Code kopieren",onclick:()=>cp(c)}),h("button",{textContent:"🔗 Link kopieren",onclick:()=>cp(link)})]),h("button",{textContent:"← Alle Lobbys",onclick:()=>admOpen(null)}))));
   const sp=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Einstellungen"+(run?" (Spiel läuft)":"")}));
   const mx=h("input",{type:"number",min:Math.max(2,mem.length),max:20,value:L.max,className:"cname"});mx.setAttribute("aria-label","Maximale Spielerzahl");
   mx.onchange=()=>lbUpd(c,x=>{x.max=Math.min(20,Math.max(mem.length,2,parseInt(mx.value,10)||x.max))});sp.append(h("p",{className:"wtxt",textContent:"Maximale Spielerzahl:"}),mx);
-  if(L.game==="ww"){Object.keys(L.settings.cnt).forEach(r=>{const mk=(d,t)=>h("button",{textContent:t,disabled:run,onclick:()=>lbUpd(c,x=>{x.settings.cnt[r]=Math.max(0,x.settings.cnt[r]+d)})});sp.append(h("div",{className:"wrow"},h("span",{textContent:r}),mk(-1,"−"),h("b",{textContent:L.settings.cnt[r]}),mk(1,"+")))});sp.append(h("p",{className:"wtxt",textContent:"Alle übrigen Spieler werden Dorfbewohner."}))}
+  if(L.game==="ww"){Object.keys(L.settings.cnt).forEach(r=>{const mk=(d,t)=>h("button",{textContent:t,disabled:run,onclick:()=>lbUpd(c,x=>{x.settings.cnt[r]=Math.max(0,x.settings.cnt[r]+d)})});sp.append(h("div",{className:"wrow"},h("span",{textContent:rIco(r)+" "+r}),mk(-1,"−"),h("b",{textContent:L.settings.cnt[r]}),mk(1,"+")))});const ds=h("input",{type:"number",min:0,max:900,step:30,value:L.settings.disc||0,className:"cname",disabled:run});ds.setAttribute("aria-label","Diskussionszeit");ds.onchange=()=>lbUpd(c,x=>{x.settings.disc=Math.min(900,Math.max(0,parseInt(ds.value,10)||0))});sp.append(h("p",{className:"wtxt",textContent:"Alle übrigen Spieler werden Dorfbewohner. Dieb: 2 Karten liegen in der Mitte (höchstens 1 Dieb)."}),h("p",{className:"wtxt",textContent:"Diskussionszeit vor der Abstimmung in Sekunden (0 = aus):"}),ds)}
   else{const sel=h("select",{disabled:run});Object.keys(sets).forEach(n=>sel.append(h("option",{textContent:n,value:n,selected:n===L.settings.set})));sel.onchange=()=>lbUpd(c,x=>{x.settings.set=sel.value});
     const tm=h("input",{type:"number",min:0,max:6,value:L.settings.teams,className:"cname",disabled:run});tm.setAttribute("aria-label","Anzahl Teams");tm.onchange=()=>lbUpd(c,x=>{x.settings.teams=Math.min(6,Math.max(0,parseInt(tm.value,10)||0))});
     sp.append(h("p",{className:"wtxt",textContent:"Fragenset:"}),sel,h("p",{className:"wtxt",textContent:"Anzahl Teams (0 = jeder spielt für sich):"}),tm)}
   b.append(sp);
   const pp=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Spieler ("+mem.length+"/"+L.max+")"}));
   if(!mem.length)pp.append(h("p",{className:"wtxt",textContent:"Noch niemand beigetreten."}));
-  mem.forEach(([u,m])=>pp.append(h("div",{className:"wrow"},h("span",{className:"chip",textContent:m.av+" "+m.n+(OFF.has(u)?" · offline":""),style:"--c:"+m.col}),h("button",{className:"danger",textContent:"Entfernen",onclick:async()=>{if(await ask("„"+m.n+"“ aus der Lobby entfernen? Die Person kann nicht erneut beitreten.")){removeMember(c,u,"kick")}}}))));
+  pp.append(h("p",{className:"hint",style:"color:#222;text-shadow:none",textContent:(BROK[c]===false?"❌ Vermittler (PeerJS-Cloud) getrennt – neue Spieler können gerade nicht beitreten.":L.offline?"Manueller Modus (ohne Vermittler).":"✔ Vermittler erreichbar.")+" Spieler, die bei „Verbinde …“ hängen, sehen auf ihrem Gerät den Grund."}));
+  mem.forEach(([u,m])=>pp.append(h("div",{className:"wrow"},h("span",{className:"chip",style:"--c:"+m.col},h("span",{className:"st "+(OFF.has(u)?"off":"on")}),m.av+" "+m.n+(OFF.has(u)?" · offline"+(LAST[u]?" seit "+Math.round((Date.now()-LAST[u])/1000)+" s":""):"")),h("button",{className:"danger",textContent:"Entfernen",onclick:async()=>{if(await ask("„"+m.n+"“ aus der Lobby entfernen? Die Person kann nicht erneut beitreten.")){removeMember(c,u,"kick")}}}))));
   if((L.banned||[]).length)pp.append(h("button",{textContent:"Sperren aufheben ("+L.banned.length+")",onclick:()=>lbUpd(c,x=>{x.banned=[]})}));
   pp.append(h("button",{textContent:"📎 Spieler manuell hinzufügen",onclick:async()=>{try{ADM.man=await HOSTS[c].manualOffer();ADM.manAns="";admDraw()}catch(e){ask("Der manuelle Modus wird von diesem Browser nicht unterstützt.",{alert:1})}}}));
   if(ADM.man){const ans=h("textarea",{className:"cname",rows:3,placeholder:"Antwort des Spielers hier einfügen",value:ADM.manAns||""});ans.setAttribute("aria-label","Antwort des Spielers");ans.oninput=()=>{ADM.manAns=ans.value};
@@ -337,7 +426,7 @@ async function admStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});
   if(L.game==="ww"){const N=uids.length,s=Object.values(L.settings.cnt).reduce((a,x)=>a+x,0);
     if(N<4)return ask("Es braucht mindestens 4 Spieler.",{alert:1});if(L.settings.cnt.Werwolf<1)return ask("Es braucht mindestens einen Werwolf.",{alert:1});if(s>N)return ask("Es gibt mehr Sonderrollen als Spieler.",{alert:1});
     wc.cnt=clone(L.settings.cnt);uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});
-    W={p:uids.map(u=>({n:L.members[u].n,uid:u,r:null,alive:true,av:L.members[u].av,col:L.members[u].col})),night:1,heal:true,poison:true,lov:[],i:0,show:true,h:[],dev:{},aid:0,room:true,code:c,started:false};
+    W={p:uids.map(u=>({n:L.members[u].n,uid:u,r:null,alive:true,av:L.members[u].av,col:L.members[u].col})),night:1,heal:true,poison:true,lov:[],i:0,show:true,h:[],dev:{},aid:0,room:true,code:c,started:false,disc:L.settings.disc||0};
     W.p.forEach(p=>W.dev[p.n]=p.uid);setStatus(c,"running");wStart();go("ww")}
   else{if(!uids.length)return ask("Es sind noch keine Spieler in der Lobby.",{alert:1});
     const k=L.settings.teams;let g;if(k>0&&k<=uids.length){const a=shuffle([...uids]);g=Array.from({length:k},()=>[]);a.forEach((u,i)=>g[i%k].push(u))}else g=uids.map(u=>[u]);
@@ -351,8 +440,10 @@ async function admReset(c){if(!await ask("Spiel in dieser Lobby zurücksetzen? A
 async function admClose(c){if(!await ask("Lobby „"+c+"“ schließen? Alle Spieler werden entfernt."))return;
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null,msg:"Die Lobby wurde vom Spielleiter geschlossen."};ibSet(u,{})});
   const H=HOSTS[c];setTimeout(()=>{H&&H.close()},600);delete HOSTS[c];
-  if(W&&W.code===c)W=null;if(JL&&JL.code===c)JL=null;delete LOBS[c];ADM.code=null;go("adm")}
+  if(W&&W.code===c)W=null;if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
 function drawHub(){const b=$("hubBody");b.innerHTML="";
+  const hs=Store.lsGet("-hostsave",{}),old=Object.keys(hs).filter(c=>!LOBS[c]);
+  old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?" Die Werwolf-Runde muss neu gestartet werden.":"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];Store.lsSet("-hostsave",o);drawHub()}})))));
   b.append(h("div",{className:"hubg"},
     h("button",{className:"gcard",onclick:()=>go("jeo")},"🎯 Jeopardy (ein Gerät)",h("small",{textContent:"Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm."})),
     h("button",{className:"gcard",onclick:()=>admOpen(null)},"🛠 Spiel leiten",h("small",{textContent:"Online-Lobby erstellen (Jeopardy oder Werwolf), Freunde einladen. Du bist Spielleiter und siehst alles."})),
@@ -363,12 +454,12 @@ function drawHub(){const b=$("hubBody");b.innerHTML="";
 function leaveNet(keepMsg){if(NETC){try{NETC.close()}catch(e){}}NETC=null;NETST="";PCODE=null;IBV=null;if(!keepMsg)PM.jm=""}
 const plSend=o=>NETC?NETC.send(o):false;
 const plAct=o=>plSend(Object.assign({t:"act"},o));
-function plMsg(d){if(!d||d.t!=="state"||!d.s||typeof d.s!=="object")return;IBV=d.s;
+function plMsg(d){if(!d||d.t!=="state"||!d.s||typeof d.s!=="object")return;IBV=d.s;if(IBV.stat&&IBV.stat.until)IBV.stat.until=Date.now()+IBV.stat.until*1000;
   if(!IBV.lob&&IBV.msg){PM.jm=IBV.msg;const keep=IBV.msg;leaveNet(true);PM.jm=keep}
   if(IBV&&IBV.end&&IBV.end.me)recordLocal(IBV.end.me);if(IBV&&IBV.jeo&&IBV.jeo.ph==="end"&&IBV.jeo.me)recordLocal(IBV.jeo.me);
   if(IBV&&IBV.log&&IBV.log.length&&IBV.log[0]!==plMsg.l){plMsg.l=IBV.log[0]}
   plDraw()}
-function plJoin(code){code=(code||"").trim().toUpperCase();if(!/^[A-Z0-9]{4,8}$/.test(code)){PM.jm="Bitte einen gültigen Code eingeben.";return plDraw()}
+function plJoin(code){code=normCode(code);if(!/^[A-Z0-9]{4,8}$/.test(code)){PM.jm="Bitte einen gültigen Code eingeben.";return plDraw()}
   const p=PRF();if(!p){PM.jm="Lege zuerst dein Profil an.";return plDraw()}
   leaveNet(false);PCODE=code;PM.jm="";
   NETC=Net.join(code,{pid:GID,onMsg:plMsg,onOpen:()=>{const q=PRF()||p;plSend({t:"join",name:q.name,av:q.av,col:q.col})},onStatus:s=>{NETST=s;plDraw()},onDiag:d=>{PM.diag=d;plDraw()}});plDraw()}
@@ -391,7 +482,7 @@ function plProfile(b){const pr=PRF();PM.av=PM.av||(pr&&pr.av)||AVS[0];PM.col=PM.
     h("button",{textContent:"💾 Speichern",onclick:()=>{const n=(inp.value||"").replace(/[\u0000-\u001f]/g,"").trim().slice(0,20);if(n.length<2){PM.msg="Der Benutzername braucht mindestens 2 Zeichen.";return plDraw()}
       if(!Store.lsSet("-profile",{name:n,av:PM.av,col:PM.col})){PM.msg="Speichern fehlgeschlagen (Speicher voll oder gesperrt).";return plDraw()}PM={jm:PM.jm};plDraw();tryPre()}}));
   if(pr)c.append(h("button",{textContent:"Abbrechen",onclick:()=>{PM={jm:PM.jm};plDraw()}}));b.append(c)}
-function plJoinForm(b){const inp=h("input",{className:"cname",maxLength:8,placeholder:"Einladungscode",value:PM.code||(PRE?PRE.code:"")});inp.setAttribute("aria-label","Einladungscode");inp.oninput=()=>{PM.code=inp.value};
+function plJoinForm(b){const inp=h("input",{className:"cname",maxLength:8,placeholder:"Einladungscode",value:PM.code||(PRE?PRE.code:"")});inp.setAttribute("aria-label","Einladungscode");inp.oninput=()=>{const c=normCode(inp.value);if(c!==inp.value)inp.value=c;PM.code=c};
   const p=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"🎟 Lobby beitreten"}),inp,h("p",{className:"wtxt",textContent:PM.jm||""}),h("button",{textContent:"Beitreten",onclick:()=>plJoin(inp.value)}),
     h("button",{textContent:PM.manual?"Manuellen Beitritt ausblenden":"Ohne Vermittler beitreten (manuell)",onclick:()=>{PM.manual=!PM.manual;plDraw()}}));
   if(PM.manual){const off=h("textarea",{className:"cname",rows:3,placeholder:"Text vom Spielleiter hier einfügen"});off.setAttribute("aria-label","Text vom Spielleiter");
@@ -402,22 +493,36 @@ function plLobby(b,lob){b.append(h("div",{className:"panel",style:"margin-top:16
   h("p",{className:"wtxt",textContent:lob.status==="open"?"Warte, bis der Spielleiter das Spiel startet.":lob.status==="running"?"Das Spiel läuft.":""}),chipsEl(lob.members),
   h("button",{className:"danger",textContent:"Lobby verlassen",onclick:async()=>{if(await ask("Lobby wirklich verlassen?")){plSend({t:"leave"});setTimeout(()=>{leaveNet(false);plDraw()},150)}}})));
   lob.game==="ww"?plWW(b):plJeo(b)}
-function plWW(b){const x=IBV;if(!x.role)return;const r=x.role,out=x.stat&&!x.stat.alive.includes(r.n),c=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Deine Rolle"}),h("button",{textContent:PM.show?"Rolle verbergen":"Rolle ansehen",onclick:()=>{PM.show=!PM.show;plDraw()}}));
-  if(PM.show)c.append(h("p",{className:"wtxt",textContent:r.role+": "+r.txt+((r.mates||[]).length?"\nDeine Mit-Werwölfe: "+r.mates.join(", "):"")}));
+function plWW(b){const x=IBV;if(!x.role)return;const r=x.role,st=x.stat,out=st&&!st.alive.includes(r.n),ri=RI[r.role]||["❔","#222"];
+  document.body.classList.toggle("wnight",!!st&&st.ph==="Nacht");document.body.classList.toggle("wday",!st||st.ph!=="Nacht");
+  const c=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Deine Rolle"}),h("button",{textContent:PM.show?"Rolle verbergen":"Rolle ansehen",onclick:()=>{PM.show=!PM.show;plDraw()}}));
+  if(PM.show){const rc=h("div",{className:"rcard"},h("div",{className:"ri",textContent:ri[0]}),h("div",{},h("b",{textContent:r.role}),h("span",{textContent:r.txt+((r.mates||[]).length?"\nMit-Werwölfe: "+r.mates.join(", "):"")})));rc.style.setProperty("--rc",ri[1]);rc.style.whiteSpace="pre-line";c.append(rc)}
+  if(st&&st.paused)c.append(h("p",{className:"timer",textContent:"⏸ Pause"}));
+  if(st&&st.until&&st.until>Date.now()-60000)c.append(h("div",{className:"timer",id:"plTimer"}));
+  if(st&&st.mayor)c.append(h("p",{className:"wtxt",textContent:"🎖️ Bürgermeister: "+st.mayor}));
   if(x.end)c.append(h("h2",{textContent:x.end.txt}),h("p",{className:"wtxt",textContent:(x.end.roles||[]).join("\n")}));
-  else if(x.ask&&!out)c.append(h("h2",{textContent:x.ask.title}),h("p",{className:"wtxt",textContent:x.ask.txt||""}),h("div",{className:"picks"},...x.ask.opts.map((o,i)=>h("button",{textContent:o,onclick:()=>plAct({k:"act",id:x.ask.id,i})}))));
-  else c.append(h("p",{className:"wtxt",textContent:(out?"Du bist ausgeschieden.\n":"")+(x.stat?(x.stat.ph==="Nacht"?"Es ist Nacht. Schließe die Augen.":"Es ist Tag."):"")+"\nLebend: "+(x.stat?x.stat.alive.join(", "):"–")}));
-  if((x.log||[]).length)c.append(h("p",{className:"wtxt",textContent:x.log.join("\n")}));b.append(c)}
+  else if(x.ask&&!out&&!(st&&st.paused))c.append(h("h2",{textContent:x.ask.title}),h("p",{className:"wtxt",textContent:x.ask.txt||""}),h("div",{className:"picks"},...x.ask.opts.map((o,i)=>h("button",{textContent:o,onclick:()=>plAct({k:"act",id:x.ask.id,i})}))));
+  else c.append(h("p",{className:"wtxt",textContent:(out?"Du bist ausgeschieden.\n":"")+(st?(st.ph==="Nacht"?"🌙 Es ist Nacht. Schließe die Augen.":"☀️ Es ist Tag."):"")+"\nLebend: "+(st?st.alive.join(", "):"–")}));
+  if((x.log||[]).length)c.append(h("p",{className:"wtxt",textContent:x.log.join("\n")}));
+  if(out&&!x.end){c.append(h("h2",{textContent:"💬 Totenchat"}),h("div",{className:"chat",style:"white-space:pre-line",textContent:(x.chat||[]).map(m=>m.n+": "+m.t).join("\n")||"Nur Ausgeschiedene sehen diesen Chat."}));
+    const ci=h("input",{className:"cname",maxLength:140,placeholder:"Nachricht an die anderen Toten",value:PM.ct||""});ci.setAttribute("aria-label","Chat-Nachricht");ci.oninput=()=>{PM.ct=ci.value};
+    const send=()=>{const t=ci.value.trim();if(t){plAct({k:"chat",text:t});PM.ct="";ci.value=""}};ci.onkeydown=e=>{if(e.key==="Enter")send()};c.append(ci,h("button",{textContent:"Senden",onclick:send}))}
+  b.append(c)}
+setInterval(()=>{const e=$("plTimer");if(e&&IBV&&IBV.stat&&IBV.stat.until){const s=Math.max(0,Math.round((IBV.stat.until-Date.now())/1000));e.textContent="⏳ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+(s===0?" – Zeit um!":"")}},1000);
 function plJeo(b){const j=IBV.jeo;if(!j)return;const c=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Punktestand"}),h("p",{className:"wtxt",textContent:(j.teams||[]).map((t,i)=>(i===j.my?"▶ ":"")+t.n+": "+t.s).join("\n")}));
   if(["q","lock","rev"].includes(j.ph)){c.append(h("h2",{textContent:j.cat+" · "+j.val}),h("p",{className:"wtxt",textContent:j.q||""}));
     if(j.img&&/^data:image\//.test(j.img)){const im=h("img",{src:j.img,alt:"Bild zur Frage"});im.style.cssText="max-width:100%;max-height:220px;display:block;margin:8px auto";c.append(im)}
     if(j.tts)c.append(h("button",{textContent:"🔊 Anhören",onclick:()=>playAudio(j.tts)}));
-    if(j.ph==="q"&&!j.nb)c.append(h("button",{textContent:PM.buzzed===j.cid?"✅ Gebuzzert":"🔔 BUZZER",disabled:PM.buzzed===j.cid,onclick:()=>{PM.buzzed=j.cid;plAct({k:"buzz",cid:j.cid});plDraw()}}));
+    if(j.ty==="mc"&&j.opts&&j.ph==="q")j.opts.forEach((o,i)=>c.append(h("button",{className:PM.pk===j.cid+":"+i?"sel":"",textContent:String.fromCharCode(65+i)+") "+o,onclick:()=>{PM.pk=j.cid+":"+i;plAct({k:"pick",cid:j.cid,i});plDraw()}})));
+    else if(j.ty==="est"&&j.ph==="q"){const ei=h("input",{className:"cname",inputMode:"decimal",placeholder:"Deine Schätzung (Zahl)",value:PM.ev&&PM.ev[0]===j.cid?PM.ev[1]:""});ei.setAttribute("aria-label","Schätzung");ei.oninput=()=>{PM.ev=[j.cid,ei.value]};
+      c.append(ei,h("button",{textContent:PM.es===j.cid?"✅ Gesendet (nochmal senden)":"📨 Senden",onclick:()=>{const v=parseFloat(String(ei.value).replace(",","."));if(isFinite(v)){plAct({k:"est",cid:j.cid,v});PM.es=j.cid;plDraw()}}}))}
+    if(j.ph==="rev"&&j.mine){const m=j.mine;c.append(h("p",{className:"wtxt",textContent:m.k==="mc"?(m.pick==null?"Du hast nicht geantwortet.":(m.ok?"✅ Richtig! ":"❌ Leider falsch. ")+"Deine Wahl: "+(j.opts[m.pick]||"?")):(m.v==null?"Du hast nicht getippt.":"Dein Tipp: "+m.v)}))}
+    if(j.ph==="q"&&!j.nb&&!j.ty)c.append(h("button",{textContent:PM.buzzed===j.cid?"✅ Gebuzzert":"🔔 BUZZER",disabled:PM.buzzed===j.cid,onclick:()=>{PM.buzzed=j.cid;plAct({k:"buzz",cid:j.cid});plDraw()}}));
     if(j.ph==="lock")c.append(h("p",{className:"wtxt",textContent:"🔔 "+j.by+" antwortet!"}));if(j.ph==="rev")c.append(h("h2",{textContent:"Antwort: "+j.a}))}
   if(j.ph==="end")c.append(h("h2",{textContent:"🏆 "+j.by+" gewinnt!"}));b.append(c)}
 
 /* ===== Navigation, Daten & Speicher ===== */
-function go(s){["hub","adm","ww","pl"].forEach(i=>$(i).hidden=i!==s);$("jhead").hidden=s!=="jeo";
+function go(s){if(s!=="ww"&&s!=="pl")document.body.classList.remove("wnight","wday");["hub","adm","ww","pl"].forEach(i=>$(i).hidden=i!==s);$("jhead").hidden=s!=="jeo";
   if(s==="jeo"){view("game");jeoUI()}else $("game").hidden=$("editor").hidden=true;
   if(s==="hub")drawHub();if(s==="adm")admDraw();if(s==="pl")plDraw();
   if(s==="ww"){if(W&&W.last)paint(W.last);else{go("adm");return}}window.scrollTo(0,0)}
@@ -447,3 +552,5 @@ try{if(!localStorage.getItem(KEY+"-flags")){localStorage.setItem(KEY+"-flags","1
 try{if(!localStorage.getItem(KEY+"-lang")){localStorage.setItem(KEY+"-lang","1");if(!Object.values(sets).some(c=>c.cats.some(k=>k.n==="Sprachen"))){cfg.cats.push(clone(DEF.cats.find(k=>k.n==="Sprachen")));if(cfg.rows<5)cfg.rows=5;fix();save()}}}catch(e){}
 try{if(!localStorage.getItem(KEY+"-memes")){localStorage.setItem(KEY+"-memes","1");Object.values(sets).forEach(c=>{const i=c.cats.findIndex(k=>k.n==="Geschichte");if(i>=0)c.cats[i]=clone(DEF.cats.find(k=>k.n==="Deutsche Memes"))});fix();save()}}catch(e){}
 applyUI();fix();drawBoard();drawTeams();go(PRE?"pl":"hub");tryPre();Store.persist();
+
+try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}

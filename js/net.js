@@ -38,9 +38,9 @@ const Net=(()=>{
       const gone=()=>{if(!pid)return;const e=conns.get(pid);if(e&&e.c===c&&e.ok){e.ok=false;cb.onStatus&&cb.onStatus(pid,false)}};
       c.on("close",gone);c.on("error",gone)}
     peer.on("connection",attach);
-    peer.on("open",()=>{opened=true;resolve(H)});
+    peer.on("open",()=>{opened=true;cb.onBroker&&cb.onBroker(true);resolve(H)});
     peer.on("error",e=>{if(!opened){try{peer.destroy()}catch(x){}reject(e)}else cb.onError&&cb.onError(e)});
-    peer.on("disconnected",()=>{if(!closed&&opened)try{peer.reconnect()}catch(x){}});
+    peer.on("disconnected",()=>{if(!closed&&opened){cb.onBroker&&cb.onBroker(false);try{peer.reconnect()}catch(x){}}});
     const sweep=setInterval(()=>{conns.forEach((e,pid)=>{if(e.ok&&now()-e.last>15000){e.ok=false;try{e.c.close()}catch(x){}cb.onStatus&&cb.onStatus(pid,false)}})},5000);
     if(off){opened=true;resolve(H)}
   })}

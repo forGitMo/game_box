@@ -18,12 +18,12 @@ function zsInit(o){HL={mode:o.mode,code:o.code,sets:o.sets,base:o.base,teams:o.t
 function zsStrahl(){HL.strahl++;HL.set=HL.sets[HL.strahl-1];const S=HLSETS()[HL.set];HL.unit=S.unit;const items=shuffle(S.items.map(x=>({n:x[0],v:+x[1]})));
   items.sort((a,b)=>a.v-b.v);const mid=items.splice(Math.floor(items.length/2),1)[0];mid.s=1;shuffle(items);
   HL.axis=[mid];HL.deck=items;HL.teams.forEach(t=>{t.lives=LIVES;t.alive=true;t.ok=0});HL.sres=null;HL.turn=(HL.strahl-1)%HL.teams.length;zsAsk()}
-function zsAsk(){HL.rid++;HL.phase="place";HL.card=HL.deck.pop();HL.last=null;zsPush()}
-function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v,s:x.s}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
-function zsPlace(slot){if(!HL||HL.phase!=="place")return;const t=HL.teams[HL.turn],c=HL.card,ax=HL.axis;
-  const ok=slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v),ts=ax.filter(x=>x.v<c.v).length;
-  HL.last={ok,slot,ts,card:{n:c.n,v:c.v},by:t.n};t.total=(t.total||0)+1;
-  if(ok){t.ok++;t.okAll++;ax.splice(slot,0,{n:c.n,v:c.v})}else{ax.splice(ts,0,{n:c.n,v:c.v});t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
+function zsAsk(){HL.rid++;HL.phase="place";HL.last=null;zsPush()}
+function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v,s:x.s}));if(HL.phase!=="rev"||!HL.last||!HL.last.ok)return{list:ax,idx:-1};const idx=HL.last.slot;ax[idx].f="ok";return{list:ax,idx}}
+function zsPlace(slot,name){if(!HL||HL.phase!=="place")return;const t=HL.teams[HL.turn],ax=HL.axis,di=HL.deck.findIndex(x=>x.n===name),c=HL.deck[di];let ok=false;
+  if(c)ok=Number.isInteger(slot)&&slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v);
+  HL.last={ok,slot,card:{n:c?c.n:"–",v:ok?c.v:null},by:t.n};t.total=(t.total||0)+1;
+  if(ok){HL.deck.splice(di,1);ax.splice(slot,0,{n:c.n,v:c.v});t.ok++;t.okAll++}else{t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
   HL.phase="rev";const rid=HL.rid;zsPush();sfx(ok?"ok":"bad");clearTimeout(HL.tm);if(HL.mode==="room")HL.tm=setTimeout(()=>{if(HL&&HL.phase==="rev"&&HL.rid===rid)zsAdvance()},4500)}
 function zsAdvance(){if(!HL||HL.phase!=="rev")return;clearTimeout(HL.tm);const al=HL.teams.filter(t=>t.alive).length,multi=HL.teams.length>1;
   if((multi?al<=1:al===0)||HL.deck.length===0)return zsStrahlEnd();let i=HL.turn;do{i=(i+1)%HL.teams.length}while(!HL.teams[i].alive);HL.turn=i;zsAsk()}
@@ -36,9 +36,9 @@ function zsFinish(){if(!HL)return;clearTimeout(HL.tm);HL.phase="end";const r=[..
   if(HL.mode==="room")HL.teams.forEach(t=>{const w=win.includes(t),ach=t.okAll>=10?["orakel"]:[];t.me={id:HL.eid,game:"hl",win:w,pts:t.score,info:"Platz "+(r.indexOf(t)+1)+" von "+r.length+" · "+t.score+" Punkte",ach}});
   zsPush();if(HL.mode==="room")setStatus(HL.code,"open");if(win.length)confetti(2500)}
 function zsPayload(t){const d=zsDisp(),L=HL.last,T=HL.teams[HL.turn];
-  const p={ph:HL.phase,rid:HL.rid,strahl:{i:HL.strahl,of:HL.sets.length,set:HL.set,unit:HL.unit,pts:HL.base*HL.strahl},axis:d.list,idx:d.idx,card:HL.phase==="place"&&HL.card?{n:HL.card.n}:null,turn:T.n,myTurn:HL.phase==="place"&&T===t,
+  const p={ph:HL.phase,rid:HL.rid,strahl:{i:HL.strahl,of:HL.sets.length,set:HL.set,unit:HL.unit,pts:HL.base*HL.strahl},axis:d.list,idx:d.idx,pool:HL.phase==="place"?HL.deck.map(x=>x.n).sort((a,b)=>a.localeCompare(b,"de")):[],turn:T.n,myTurn:HL.phase==="place"&&T===t,
     teams:HL.teams.map(x=>({n:x.n,lives:x.lives,score:x.score,alive:x.alive})),me:{lives:t.lives,alive:t.alive,score:t.score}};
-  if(HL.phase==="rev"&&L)p.last={ok:L.ok,by:L.by,card:L.card,left:(d.list[d.idx-1]||{}).n,right:(d.list[d.idx+1]||{}).n};
+  if(HL.phase==="rev"&&L)p.last=L.ok?{ok:true,by:L.by,card:L.card,left:(d.list[d.idx-1]||{}).n,right:(d.list[d.idx+1]||{}).n}:{ok:false,by:L.by,card:{n:L.card.n}};
   if(HL.phase==="sEnd")p.sres=HL.sres;if(HL.phase==="end"){p.ranking=HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte");p.win=HL.winners.includes(t);p.me2=t.me}return p}
 function zsPush(){if(HL.mode==="room")HL.teams.forEach(t=>ibSet(t.uid,{hl:zsPayload(t)}));hlDraw()}
 /* ---- Lobby-Anbindung ---- */
@@ -46,8 +46,8 @@ function hlStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(!uids.len
   const sets=hlPick(L.settings.hsets);if(!sets.length)return ask("Wähle mindestens eine Kategorie.",{alert:1});
   zsInit({mode:"room",code:c,sets,base:L.settings.hbase||100,teams:uids.map(u=>({uid:u,n:L.members[u].n,av:L.members[u].av}))});
   uids.forEach(u=>{IBX[u]=Object.assign({lob:baseOf(c)},{hl:zsPayload(HL.teams.find(t=>t.uid===u))})});setStatus(c,"running");go("hl")}
-function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="place"||d.rid!==HL.rid||!Number.isInteger(d.slot))return;if(HL.teams[HL.turn].uid!==uid)return;zsPlace(d.slot)}
-function hlDrop(u){if(!HL||HL.mode!=="room")return;const t=HL.teams.find(x=>x.uid===u);if(!t||!t.alive)return;if(HL.phase==="place"&&HL.teams[HL.turn]===t){t.lives=1;zsPlace(-1)}else{t.lives=0;t.alive=false;zsPush()}}
+function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="place"||d.rid!==HL.rid||!Number.isInteger(d.slot)||typeof d.name!=="string")return;if(HL.teams[HL.turn].uid!==uid)return;zsPlace(d.slot,d.name)}
+function hlDrop(u){if(!HL||HL.mode!=="room")return;const t=HL.teams.find(x=>x.uid===u);if(!t||!t.alive)return;if(HL.phase==="place"&&HL.teams[HL.turn]===t){t.lives=1;zsPlace(-1,null)}else{t.lives=0;t.alive=false;zsPush()}}
 function hlSettings(sp,c,L,run){const sel=L.settings.hsets||[],box=h("div",{});
   Object.keys(HLSETS()).forEach(n=>{const cb=h("input",{type:"checkbox",checked:sel.includes(n),disabled:run});cb.setAttribute("aria-label",n);cb.onchange=()=>lbUpd(c,x=>{const s=new Set(x.settings.hsets||[]);cb.checked?s.add(n):s.delete(n);x.settings.hsets=[...s]});box.append(h("label",{className:"wrow"},cb,h("span",{textContent:" "+n})))});
   const bp=h("input",{type:"number",min:10,step:10,value:L.settings.hbase||100,className:"cname",disabled:run});bp.setAttribute("aria-label","Basispunkte");bp.onchange=()=>lbUpd(c,x=>{x.settings.hbase=Math.max(10,parseInt(bp.value,10)||100)});
@@ -58,16 +58,18 @@ function hlDraw(){const b=$("hlBody");b.innerHTML="";$("hlLobby").hidden=!(HL&&H
 const zsTeams=(T,turn,mark)=>h("div",{className:"zteams"},...T.map((t,i)=>h("div",{className:"zt"+(mark&&i===turn?" on":"")+(t.alive?"":" dead"),textContent:t.n+"\n"+hearts(t.lives)+"\n"+t.score+" P"})));
 function zsAxis(list,unit,onSlot){const w=h("div",{className:"axis"}),row=h("div",{className:"arow"});
   w.append(h("div",{className:"alabel"},h("span",{textContent:"◀ niedrig"}),h("span",{textContent:"hoch ▶"})));
-  for(let i=0;i<=list.length;i++){if(onSlot){const s=h("div",{className:"slot",textContent:"▾"});s.__cb=()=>onSlot(i);row.append(s)}else row.append(h("span",{className:"gap"}));
+  for(let i=0;i<=list.length;i++){if(onSlot){const s=h("div",{className:"slot",textContent:"▾"});s.__cb=nm=>onSlot(i,nm);row.append(s)}else row.append(h("span",{className:"gap"}));
     if(i<list.length){const x=list[i],c=h("div",{className:"zc"+(x.f?" "+x.f:"")+(x.s?" start":"")},x.s?h("small",{textContent:"★ Start · Mittelwert"}):"",h("b",{textContent:x.n}),h("span",{textContent:hlFmt(x.v,unit)}));row.append(c)}}
   w.append(row);const ctr=()=>{const e=row.querySelector(".zc.start");if(e&&w.isConnected)w.scrollLeft=e.offsetLeft-(w.clientWidth-e.offsetWidth)/2};setTimeout(ctr,0);setTimeout(ctr,120);return w}
-function zsDrag(card){card.classList.add("drag");card.style.touchAction="none";card.style.cursor="grab";
+function zsDrag(card,nm){card.classList.add("drag");card.style.touchAction="none";card.style.cursor="grab";
   card.addEventListener("pointerdown",e=>{if(e.button>0)return;e.preventDefault();const g=card.cloneNode(true);g.classList.add("ghost");document.body.append(g);
     const mv=ev=>{g.style.left=ev.clientX+"px";g.style.top=ev.clientY+"px";g.style.display="none";const el=document.elementFromPoint(ev.clientX,ev.clientY);g.style.display="";
       document.querySelectorAll(".slot.hot").forEach(x=>x.classList.remove("hot"));const sl=el&&el.closest&&el.closest(".slot");if(sl)sl.classList.add("hot");return sl};
-    const up=ev=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cn);const sl=mv(ev);g.remove();document.querySelectorAll(".slot.hot").forEach(x=>x.classList.remove("hot"));if(sl&&sl.__cb)sl.__cb()};
+    const up=ev=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cn);const sl=mv(ev);g.remove();document.querySelectorAll(".slot.hot").forEach(x=>x.classList.remove("hot"));if(sl&&sl.__cb)sl.__cb(nm)};
     const cn=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cn);g.remove()};
     window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",cn);mv(e)})}
+function zsPool(names,can,onDrop){const w=h("div",{className:"pool"});w.append(h("p",{className:"hint",textContent:can?"Wähle ein Wort und ziehe es per Drag & Drop auf die Achse:":"Noch nicht einsortiert ("+names.length+"):"}));
+  const r=h("div",{className:"chips"});names.forEach(n=>{const c=h("div",{className:"chip",textContent:n});if(can)zsDrag(c,n);r.append(c)});w.append(r);return w}
 function zsView(b,solo){const t=HL.teams[HL.turn],u=HL.unit,d=zsDisp();
   b.append(h("p",{className:"hint",textContent:"Zahlenstrahl "+HL.strahl+"/"+HL.sets.length+" · "+HL.set+" · "+HL.base*HL.strahl+" Punkte"}));
   if(HL.phase==="end"){b.append(h("div",{className:"panel"},h("h2",{textContent:"🏆 "+(HL.winners.length?HL.winners.map(x=>x.n).join(" & ")+" gewinnt!":"Kein Sieger")}),h("p",{className:"wtxt",textContent:HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte").join("\n")}),
@@ -75,12 +77,12 @@ function zsView(b,solo){const t=HL.teams[HL.turn],u=HL.unit,d=zsDisp();
   b.append(zsTeams(HL.teams,HL.turn,HL.phase==="place"||HL.phase==="rev"));
   if(HL.phase==="sEnd"){const s=HL.sres,last=HL.strahl>=HL.sets.length;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:"Zahlenstrahl geschafft"}),h("p",{className:"wtxt",textContent:(s.win.length?"🏅 "+s.win.join(" & ")+" bekommt"+(s.win.length>1?"en":"")+" "+s.pts+" Punkte.":"Niemand bekommt Punkte.")}),
     h("button",{className:"good",textContent:last?"Zum Endergebnis":"▶ Nächster Zahlenstrahl",onclick:zsNext})));return}
-  if(HL.phase==="place"){const cd=h("div",{className:"hlcard big"},h("small",{textContent:t.n+" sortiert ein"}),h("b",{textContent:HL.card.n}),h("span",{textContent:"? "+(u||"")}));if(solo)zsDrag(cd);
-    b.append(cd,h("p",{className:"hint",textContent:solo?"Ziehe die Karte per Drag & Drop auf die richtige Stelle der Achse.":"⏳ Wartet auf "+t.n+" …"}),zsAxis(d.list,u,solo?zsPlace:null));
-    if(!solo)b.append(h("div",{className:"picks"},h("button",{textContent:"⏭ Zug überspringen (−1 Leben)",onclick:()=>zsPlace(-1)}),h("button",{className:"danger",textContent:"Spiel beenden",onclick:zsFinish})));
+  if(HL.phase==="place"){const names=HL.deck.map(x=>x.n).sort((a,b)=>a.localeCompare(b,"de"));
+    b.append(h("p",{className:"hint",textContent:solo?t.n+" ist dran – wähle ein Wort und ziehe es auf die richtige Stelle der Achse.":"⏳ "+t.n+" ist dran …"}),zsAxis(d.list,u,solo?(sl,nm)=>zsPlace(sl,nm):null),zsPool(names,solo));
+    if(!solo)b.append(h("div",{className:"picks"},h("button",{textContent:"⏭ Zug überspringen (−1 Leben)",onclick:()=>zsPlace(-1,null)}),h("button",{className:"danger",textContent:"Spiel beenden",onclick:zsFinish})));
     else b.append(h("div",{className:"picks"},h("button",{className:"danger",textContent:"Spiel beenden",onclick:async()=>{if(await ask("Spiel beenden?"))zsFinish()}})))}
   else{const L=HL.last;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:L.ok?"✅ Richtig!":"❌ Falsch – "+L.by+" verliert ein Leben"}),
-    h("p",{className:"wtxt",textContent:"„"+L.card.n+"“ ("+hlFmt(L.card.v,u)+") gehört zwischen "+((d.list[d.idx-1]||{}).n||"–")+" und "+((d.list[d.idx+1]||{}).n||"–")+"."}),h("button",{textContent:"Weiter",onclick:zsAdvance})))}}
+    h("p",{className:"wtxt",textContent:L.ok?"„"+L.card.n+"“ ("+hlFmt(L.card.v,u)+") liegt jetzt auf der Achse.":"„"+L.card.n+"“ liegt dort nicht richtig und bleibt im Deck."}),h("button",{textContent:"Weiter",onclick:zsAdvance})))}}
 function hlSetupUI(b){const sets=HLSETS(),names=Object.keys(sets);hlSetupUI.sel=hlSetupUI.sel||names.slice(0,3);
   const box=h("div",{});names.forEach(n=>{const cb=h("input",{type:"checkbox",checked:hlSetupUI.sel.includes(n)});cb.setAttribute("aria-label",n);cb.onchange=()=>{hlSetupUI.sel=names.filter(k=>k===n?cb.checked:hlSetupUI.sel.includes(k))};box.append(h("label",{className:"wrow"},cb,h("span",{textContent:" "+n})))});
   const pi=h("input",{className:"cname",value:hlSetupUI.p||"Team 1, Team 2",placeholder:"Teamnamen, mit Komma getrennt"});pi.setAttribute("aria-label","Teamnamen");
@@ -103,9 +105,9 @@ function plHL(b){const x=IBV&&IBV.hl;if(!x)return;const c=h("div",{className:"pa
   if(x.ph==="end"){c.append(h("h2",{textContent:x.win?"🏆 Du hast gewonnen!":"Spiel beendet"}),h("p",{className:"wtxt",textContent:(x.ranking||[]).join("\n")}))}
   else{if(x.ph==="rev"&&PM.hlsfx!==x.rid){PM.hlsfx=x.rid;sfx(x.last&&x.last.ok?"ok":"bad")}
     const can=x.ph==="place"&&x.myTurn&&PM.hlp!==x.rid;
-    if(x.ph==="place"&&x.card){const cd=h("div",{className:"hlcard big"},h("small",{textContent:x.myTurn?"Du bist dran!":x.turn+" sortiert ein"}),h("b",{textContent:x.card.n}),h("span",{textContent:"? "+(x.strahl.unit||"")}));c.append(cd);if(can)zsDrag(cd)}
-    c.append(zsAxis(x.axis,x.strahl.unit,can?i=>{PM.hlp=x.rid;plAct({k:"hl",rid:x.rid,slot:i});plDraw()}:null));
-    if(x.ph==="place")c.append(h("p",{className:"wtxt",textContent:!x.me.alive?"💀 Du bist in diesem Zahlenstrahl ausgeschieden.":x.myTurn?(can?"Ziehe die Karte per Drag & Drop auf die richtige Stelle.":"✔ Gesendet …"):"Warte auf "+x.turn+" …"}));
-    if(x.ph==="rev"&&x.last)c.append(h("p",{className:"wtxt",textContent:(x.last.ok?"✅ ":"❌ ")+x.last.by+(x.last.ok?" lag richtig.":" lag falsch und verliert ein Leben.")+"\n„"+x.last.card.n+"“ ("+hlFmt(x.last.card.v,x.strahl.unit)+") gehört zwischen "+(x.last.left||"–")+" und "+(x.last.right||"–")+"."}));
+    if(x.ph==="place")c.append(h("p",{className:"wtxt",textContent:!x.me.alive?"💀 Du bist in diesem Zahlenstrahl ausgeschieden.":x.myTurn?(can?"Du bist dran!":"✔ Gesendet …"):"Warte auf "+x.turn+" …"}));
+    c.append(zsAxis(x.axis,x.strahl.unit,can?(i,nm)=>{PM.hlp=x.rid;plAct({k:"hl",rid:x.rid,slot:i,name:nm});plDraw()}:null));
+    if(x.ph==="place")c.append(zsPool(x.pool,can));
+    if(x.ph==="rev"&&x.last)c.append(h("p",{className:"wtxt",textContent:x.last.ok?"✅ "+x.last.by+" lag richtig: „"+x.last.card.n+"“ ("+hlFmt(x.last.card.v,x.strahl.unit)+")":"❌ "+x.last.by+" lag falsch und verliert ein Leben. „"+x.last.card.n+"“ bleibt im Deck."}));
     if(x.ph==="sEnd"&&x.sres)c.append(h("p",{className:"wtxt",textContent:(x.sres.win.length?"🏅 "+x.sres.win.join(" & ")+" bekommt "+x.sres.pts+" Punkte.":"Niemand bekommt Punkte.")+"\nGleich geht es weiter …"}))}
   b.append(c)}

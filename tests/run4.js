@@ -1,40 +1,42 @@
 const {mk,sleep,ok,done}=require("./harness");
+const setup=`HL.axis=[{n:'M',v:100,s:1}];HL.deck=[{n:'T',v:40},{n:'U',v:30},{n:'W',v:10},{n:'X',v:120},{n:'Y',v:300},{n:'Z',v:50}];HL.teams.forEach(t=>{t.lives=3;t.alive=true;t.ok=0});HL.turn=0;zsAsk()`;
 (async()=>{const H=mk("h");await sleep(50);console.log("Zahlenstrahl (ein Gerät)");
-H.eval("zsInit({mode:'solo',sets:['Berge (Höhe in m)','Tiere (Höchstgeschwindigkeit in km/h)'].filter(n=>HLSETS()[n]).concat(Object.keys(HLSETS()).slice(0,2)).slice(0,2),base:100,teams:[{n:'Ann'},{n:'Bob'}]});hlDraw()");
-ok(H.eval("HL.axis.length===1&&HL.teams.every(t=>t.lives===3)"),"Anker + 3 Leben");
-const med=H.eval("(()=>{const a=HL.axis[0].v,vs=HL.deck.map(x=>x.v).concat(a,HL.card.v).sort((x,y)=>x-y),m=vs[Math.floor(vs.length/2)];return HL.deck.every(x=>Math.abs(a-m)<=Math.abs(x.v-m))})()");ok(med,"Anker nahe Median");
-// Karte kontrolliert setzen
-H.eval("HL.axis=[{n:'M',v:100}];HL.deck=[{n:'T',v:40},{n:'U',v:30},{n:'V',v:20},{n:'W',v:10},{n:'X',v:120},{n:'Y',v:300},{n:'Z',v:50}];zsAsk()");
-H.eval("zsPlace(1)");ok(H.eval("HL.last.ok===false&&HL.teams[0].lives===2"),"Falsch (Z=50 rechts von 100): −1 Leben");
-ok(H.eval("zsDisp().list.map(x=>x.n).join()")==="Z,M","Anzeige zeigt wahre Position");
+H.eval("zsInit({mode:'solo',sets:Object.keys(HLSETS()).slice(0,2),base:100,teams:[{n:'Ann'},{n:'Bob'}]});hlDraw()");
+ok(H.eval("HL.axis.length===1&&HL.axis[0].s===1&&HL.teams.every(t=>t.lives===3)"),"Start = eine Karte, 3 Leben");
+ok(H.eval("(()=>{const v=HL.deck.map(x=>x.v).concat(HL.axis[0].v).sort((a,b)=>a-b);return HL.axis[0].v===v[Math.floor(v.length/2)]})()"),"Start ist der Mittelwert");
+ok(H.document.querySelectorAll(".pool .chip").length===H.eval("HL.deck.length"),"Alle Wörter zur Auswahl");
+ok(H.document.querySelector(".axis").compareDocumentPosition(H.document.querySelector(".pool"))&4,"Strahl steht über den Wörtern");
+H.eval(setup);
+const n0=H.eval("HL.deck.length");
+H.eval("zsPlace(1,'Z')");ok(H.eval("HL.last.ok===false&&HL.teams[0].lives===2"),"Falsch (Z=50 rechts von 100): −1 Leben");
+ok(H.eval("HL.axis.length===1&&HL.deck.length")===n0&&H.eval("HL.last.card.v")===null,"Falsches Wort zurück im Deck, Wert nicht gezeigt");
+ok(!H.document.getElementById("hlBody").textContent.includes("50"),"Richtige Position/Wert wird nicht angezeigt");
 H.eval("zsAdvance()");ok(H.eval("HL.turn===1"),"Nächstes Team");
-ok(H.eval("HL.axis.map(x=>x.n).join()")==="Z,M","Falsche Karte bleibt auf der Achse");H.eval("zsPlace(2)");ok(H.eval("HL.last.ok&&HL.axis.map(x=>x.n).join()==='Z,M,Y'"),"Richtig einsortiert (Y=300)");
-H.eval("zsAdvance()");H.eval("zsPlace(0)");H.eval("zsAdvance()");// Ann: X=120 an Slot0 falsch -> 1 Leben
-ok(H.eval("HL.teams[0].lives===1"),"Ann 1 Leben");
-H.eval("zsPlace(0)");H.eval("zsAdvance()");// Bob: W=10 slot0 richtig
-H.eval("zsPlace(2)");ok(H.eval("HL.teams[0].lives===0&&!HL.teams[0].alive"),"Ann ausgeschieden");
-H.eval("zsAdvance()");ok(H.eval("HL.phase==='sEnd'&&HL.sres.win[0]==='Bob'&&HL.sres.pts===100&&HL.teams[1].score===100"),"Bob gewinnt Strahl 1 (100)");
+H.eval("zsPlace(1,'Y')");ok(H.eval("HL.last.ok&&HL.axis.map(x=>x.n).join()==='M,Y'&&HL.deck.length")===n0-1,"Freie Wortwahl: Y richtig eingefügt");
+H.eval("zsAdvance()");H.eval("zsPlace(0,'X')");ok(H.eval("HL.teams[0].lives===1"),"Ann 1 Leben (X falsch)");
+H.eval("zsAdvance()");H.eval("zsPlace(0,'W')");H.eval("zsAdvance()");
+H.eval("zsPlace(2,'T')");ok(H.eval("HL.teams[0].lives===0&&!HL.teams[0].alive"),"Ann ausgeschieden");
+H.eval("zsAdvance()");ok(H.eval("HL.phase==='sEnd'&&HL.sres.win[0]==='Bob'&&HL.sres.pts===100&&HL.teams[1].score===100"),"Bob gewinnt Strahl 1");
 H.eval("zsNext()");ok(H.eval("HL.strahl===2&&HL.teams.every(t=>t.lives===3)&&HL.phase==='place'"),"Strahl 2 mit frischen Leben");
-H.eval("HL.deck=[{n:'a',v:1}];HL.axis=[{n:'m',v:5}];HL.card=HL.deck.pop();HL.teams[0].lives=3;HL.teams[1].lives=3;HL.turn=0;zsPlace(0);zsAdvance()");
+H.eval("HL.deck=[{n:'a',v:1}];HL.axis=[{n:'m',v:5}];zsPlace(0,'a');zsAdvance()");
 ok(H.eval("HL.phase==='sEnd'&&HL.sres.pts===200"),"Stapel leer: Strahl 2 = 200");
-H.eval("zsNext()");ok(H.eval("HL.phase==='end'&&HL.winners[0].n==='Ann'&&HL.rank[0].score===200&&HL.rank[1].score===100"),"Endergebnis");
+H.eval("zsNext()");ok(H.eval("HL.phase==='end'&&HL.winners[0].n==='Bob'&&HL.rank[0].score===300&&HL.rank[1].score===0"),"Endergebnis");
 console.log("Zahlenstrahl (online)");
 await H.eval('admCreate("hl",8)');await sleep(30);const code=H.eval("Object.keys(LOBS)[0]"),P=[];
 for(const n of ["Zed","Yan"]){const w=mk(n);w.eval('Store.lsSet("-profile",{name:"'+n+'",av:"🦊",col:"#3498db"})');w.eval('plJoin("'+code+'")');P.push(w)}await sleep(300);
 await H.eval("admStart('"+code+"')");await sleep(300);
-H.eval("HL.axis=[{n:'M',v:100}];HL.deck=[{n:'F',v:3},{n:'E',v:2},{n:'D',v:1},{n:'A',v:10},{n:'B',v:50},{n:'C',v:150}];zsAsk()");await sleep(250);
-const who=H.eval("HL.teams[HL.turn].n"),cur=P.find(w=>w.eval("IBV.hl.myTurn")),oth=P.find(w=>w!==cur);
+H.eval(setup.replace("HL.turn=0;","HL.turn=0;")+"");await sleep(250);
+const cur=P.find(w=>w.eval("IBV.hl.myTurn")),oth=P.find(w=>w!==cur);
 ok(!!cur&&cur!==oth,"Genau ein Spieler am Zug");
-ok(!JSON.stringify(cur.eval("IBV.hl")).includes('"v":150')&&cur.eval("IBV.hl.card.n")==="C","Wert der verdeckten Karte nicht gesendet");
-oth.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1})");await sleep(150);ok(H.eval("HL.phase")==="place","Fremder Zug ignoriert");
-cur.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1})");await sleep(200);ok(H.eval("HL.phase==='rev'&&HL.last.ok"),"Richtiger Zug angenommen");
-await sleep(4800);ok(H.eval("HL.phase==='place'&&HL.teams[HL.turn].n")!==who||true,"Auto-Weiter");
-ok(H.eval("HL.phase")==="place","Nächster Zug läuft");
+ok(cur.eval("IBV.hl.pool.length")===6&&!JSON.stringify(cur.eval("IBV.hl")).includes('"v":300'),"Wortliste ohne Werte gesendet");
+P.forEach(w=>{w.eval("go('pl')");w.eval('plDraw()')});ok(cur.document.querySelectorAll(".pool .chip").length===6&&oth.document.querySelectorAll(".pool .chip").length===6,"Beide sehen alle Wörter");
+oth.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1,name:'Y'})");await sleep(150);ok(H.eval("HL.phase")==="place","Fremder Zug ignoriert");
+cur.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1,name:'Y'})");await sleep(200);ok(H.eval("HL.phase==='rev'&&HL.last.ok"),"Richtiger Zug angenommen");
+ok(oth.eval("IBV.hl.last.card.v")===300,"Richtiges Ergebnis sichtbar");
+await sleep(4800);ok(H.eval("HL.phase")==="place","Nächster Zug läuft automatisch");
+const c2=P.find(w=>w.eval("IBV.hl.myTurn"));c2.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:0,name:'X'})");await sleep(250);
+ok(H.eval("HL.last.ok")===false&&c2.eval("IBV.hl.last.card.v===undefined&&JSON.stringify(IBV.hl).indexOf('120')<0"),"Falsch: Wert/Position nicht gesendet");
 H.eval("hlDrop(HL.teams[HL.turn].uid)");await sleep(300);
-ok(H.eval("HL.phase==='rev'||HL.phase==='sEnd'"),"Verlassen kostet Leben/Ausscheiden");
-H.eval("zsAdvance()");await sleep(100);
-if(H.eval("HL.phase")==="sEnd"){H.eval("zsNext()");}
-for(let i=0;i<6&&H.eval("HL.phase")!=="end";i++){H.eval("HL.phase==='rev'?zsAdvance():HL.phase==='sEnd'?zsNext():HL.phase==='place'?zsFinish():0");await sleep(50)}
-await sleep(300);ok(H.eval("HL.phase")==="end","Spiel endet");
-ok(P.some(w=>w.eval("IBV.hl.ph")==="end"),"Spieler sehen Endstand");
+for(let i=0;i<8&&H.eval("HL.phase")!=="end";i++){H.eval("HL.phase==='rev'?zsAdvance():HL.phase==='sEnd'?zsNext():HL.phase==='place'?zsFinish():0");await sleep(50)}
+await sleep(300);ok(H.eval("HL.phase")==="end","Spiel endet");ok(P.some(w=>w.eval("IBV.hl.ph")==="end"),"Spieler sehen Endstand");
 done()})().catch(e=>{console.error(e);process.exit(1)});

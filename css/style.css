@@ -142,3 +142,6 @@ body.wnight .hint,body.wday .hint{color:#fff}
 
 .axis{position:relative}.arow{padding-left:40vw;padding-right:40vw}
 .zc.start{outline:4px solid var(--gold);background:#fff3b0}.zc small{display:block;font:400 16px var(--body);color:#865}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--gui);color:var(--ink);padding:10px 14px;font:400 22px var(--body);box-shadow:inset -3px -3px 0 #555,inset 3px 3px 0 #fff,0 0 0 3px #000;user-select:none;-webkit-user-select:none}
+.chip.drag{cursor:grab}.ghost.chip{width:auto}.pool{margin-top:14px}

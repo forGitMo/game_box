@@ -21,6 +21,10 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
 
+## Higher or Lower
+
+Zwei Karten mit Zahlenwerten (Einwohner, Berghöhen, Länderflächen, Flussläufe, Tiertempo, ca.-Werte). Ist der Wert der nächsten Karte höher oder niedriger? **Ein Gerät:** reihum, jeder spielt eine Serie bis zum ersten Fehler, die längste Serie gewinnt. **Online-Lobby:** alle antworten gleichzeitig auf dem eigenen Handy, wer falsch liegt, scheidet aus; der Letzte (oder die längste Serie) gewinnt. Eigene Listen (Name; Zahl pro Zeile) lassen sich in der Setup-Ansicht anlegen. Die Werte sind gerundete Näherungen aus dem Gedächtnis des Entwicklers und nicht extern geprüft.
+
 ## Punkte-Regel
 
 Falsche Antwort: **halber Abzug** (z. B. −50 bei 100). Klauen: Antwortet ein anderes Team richtig, nachdem ein Team falsch lag, gibt es **halbe Punkte** (+50). Beim Finale gelten weiter die eingetragenen Einsätze.

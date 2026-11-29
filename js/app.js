@@ -293,12 +293,12 @@ $("snd").onclick=()=>{ui.snd=!ui.snd;applyUI()};$("big").onclick=()=>{ui.big=!ui
 /* ===== Plattform: lokale Rollen, Lobbys über P2P (WebRTC) ===== */
 /* Wer eine Lobby erstellt, ist deren Spielleiter (Host) und die Autorität. Das ist KEINE serverseitig gesicherte Rolle. */
 let LOBS={},IBX={},UCODE={},HOSTS={},OFF=new Set(),ADM={code:null,man:null},JL=null,IBV=null,PM={},NETC=null,NETST="",PCODE=null,ACTN=0,SOLO={hit:false,fin:false};
-const GN={jeo:"Jeopardy",ww:"Werwolf"},CODEA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const GN={jeo:"Jeopardy",ww:"Werwolf",hl:"Higher or Lower"},CODEA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const mkCode=()=>{let c="";for(let i=0;i<6;i++)c+=CODEA[Math.floor(Math.random()*CODEA.length)];return c};
 const inviteLink=c=>location.href.split("#")[0]+"#j-"+c,shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const normCode=s=>{s=String(s||"");const m=/#?j-([A-Za-z0-9]{4,8})/i.exec(s);return(m?m[1]:s).replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,8)};
 let PRE=(m=>m?{code:m[1].toUpperCase()}:null)(/^#j-([A-Za-z0-9]{4,8})$/.exec(location.hash));
-const ACH=[["first","Erster Treffer","Eine Jeopardy-Frage richtig beantwortet."],["god","Quiz-Gott","Ein Jeopardy-Spiel mit 2000+ Punkten gewonnen."],["finale","Finale-Held","Eine Finalfrage richtig beantwortet."],["wolf","Rudelführer","Als Werwolf gewonnen."],["hero","Dorfheld","Als Dorfbewohner oder Sonderrolle gewonnen."],["depp","Dorfdepp","In der ersten Nacht gestorben."],["streak","Siegesserie","3 Werwolf-Siege in Folge."],["vet","Stammgast","10 Spiele gespielt."]];
+const ACH=[["first","Erster Treffer","Eine Jeopardy-Frage richtig beantwortet."],["god","Quiz-Gott","Ein Jeopardy-Spiel mit 2000+ Punkten gewonnen."],["finale","Finale-Held","Eine Finalfrage richtig beantwortet."],["orakel","Orakel","10 richtige Antworten in Folge bei Higher or Lower."],["wolf","Rudelführer","Als Werwolf gewonnen."],["hero","Dorfheld","Als Dorfbewohner oder Sonderrolle gewonnen."],["depp","Dorfdepp","In der ersten Nacht gestorben."],["streak","Siegesserie","3 Werwolf-Siege in Folge."],["vet","Stammgast","10 Spiele gespielt."]];
 const cp=t=>{try{navigator.clipboard.writeText(t).then(()=>toast("Kopiert"),()=>ask(t,{alert:1}))}catch(e){ask(t,{alert:1})}};
 const netErr=e=>e&&e.type==="no-peerjs"?"Die Verbindungs-Bibliothek konnte nicht geladen werden.":"Der Vermittler (PeerJS-Cloud) ist nicht erreichbar"+(e&&e.type?" ("+e.type+")":"")+".";
 /* ---- lokales Profil (Gast-ID, Name, Avatar) und Statistik ---- */
@@ -306,12 +306,12 @@ const GID=(()=>{let g=Store.lsGet("-gid",null);if(!g||!/^[a-z0-9]{6,32}$/.test(g
 const PRF=()=>{const p=Store.lsGet("-profile",null);return p&&typeof p.name==="string"?p:null};
 const pst=()=>Object.assign({jeo:{g:0,w:0,best:0},ww:{g:0,w:0},ach:{},hist:[],streak:0,maxStreak:0,rec:[]},Store.lsGet("-pstats",{}));
 function recordLocal(r){const s=pst();if(r.id&&s.rec.includes(r.id))return;if(r.id)s.rec=[r.id,...s.rec].slice(0,40);
-  if(r.game==="jeo"){s.jeo.g++;if(r.win)s.jeo.w++;s.jeo.best=Math.max(s.jeo.best,r.pts||0)}else{s.ww.g++;if(r.win){s.ww.w++;s.streak++;s.maxStreak=Math.max(s.maxStreak,s.streak)}else s.streak=0}
-  const na=[];(r.ach||[]).forEach(a=>{if(!s.ach[a]){s.ach[a]=1;na.push(a)}});if(s.streak>=3&&!s.ach.streak){s.ach.streak=1;na.push("streak")}if(s.jeo.g+s.ww.g>=10&&!s.ach.vet){s.ach.vet=1;na.push("vet")}
+  if(r.game==="jeo"){s.jeo.g++;if(r.win)s.jeo.w++;s.jeo.best=Math.max(s.jeo.best,r.pts||0)}else if(r.game==="hl"){s.hl=s.hl||{g:0,w:0,best:0};s.hl.g++;if(r.win)s.hl.w++;s.hl.best=Math.max(s.hl.best,r.pts||0)}else{s.ww.g++;if(r.win){s.ww.w++;s.streak++;s.maxStreak=Math.max(s.maxStreak,s.streak)}else s.streak=0}
+  const na=[];(r.ach||[]).forEach(a=>{if(!s.ach[a]){s.ach[a]=1;na.push(a)}});if(s.streak>=3&&!s.ach.streak){s.ach.streak=1;na.push("streak")}if(s.jeo.g+s.ww.g+((s.hl||{}).g||0)>=10&&!s.ach.vet){s.ach.vet=1;na.push("vet")}
   s.hist.unshift({t:Date.now(),g:GN[r.game],r:r.win?"Sieg":"Niederlage",i:r.info||""});s.hist=s.hist.slice(0,50);Store.lsSet("-pstats",s);
   na.forEach((a,i)=>setTimeout(()=>{toast("🏆 Erfolg: "+ACH.find(x=>x[0]===a)[1]);sfx("ok")},i*3400))}
 function showStats(){const b=$("achBody");b.innerHTML="";const s=pst(),jo=s.jeo,ww=s.ww;
-  b.append(h("p",{className:"wtxt",textContent:"Jeopardy: "+jo.g+" Spiele · "+jo.w+" Siege · Bestwert "+jo.best+"\nWerwolf: "+ww.g+" Spiele · "+ww.w+" Siege · Serie "+s.streak+" (Rekord "+s.maxStreak+")\nDie Werte gelten nur für diesen Browser."}));
+  b.append(h("p",{className:"wtxt",textContent:"Jeopardy: "+jo.g+" Spiele · "+jo.w+" Siege · Bestwert "+jo.best+"\nWerwolf: "+ww.g+" Spiele · "+ww.w+" Siege · Serie "+s.streak+" (Rekord "+s.maxStreak+")\nHigher or Lower: "+((s.hl||{}).g||0)+" Spiele · "+((s.hl||{}).w||0)+" Siege · Bestserie "+((s.hl||{}).best||0)+"\nDie Werte gelten nur für diesen Browser."}));
   ACH.forEach(([id,n,d])=>b.append(h("p",{className:"wtxt",textContent:(s.ach[id]?"✅ ":"🔒 ")+n+" – "+d})));
   b.append(h("h2",{textContent:"Spielhistorie"}));if(!s.hist.length)b.append(h("p",{className:"wtxt",textContent:"Noch keine Spiele."}));
   s.hist.forEach(x=>b.append(h("p",{className:"wtxt",textContent:new Date(x.t).toLocaleDateString("de-DE")+" · "+x.g+" · "+x.r+(x.i?" · "+x.i:"")})));if(!$("achd").open)$("achd").showModal()}
@@ -337,7 +337,7 @@ function onMsg(code,pid,d){UCODE[pid]=code;const L=LOBS[code];if(!L)return;
   if(d.t==="hello"){if(!L.members[pid])IBX[pid]={};ibSet(pid,{});if(L.members[pid])ibLobby(code)}
   else if(d.t==="join")onJoin(code,pid,d);
   else if(d.t==="leave")removeMember(code,pid,"left");
-  else if(d.t==="act")onAct(pid,code,d)}
+  else if(d.t==="act"){if(d.k==="hl")hlAct(pid,code,d);else onAct(pid,code,d)}}
 function onJoin(code,uid,d){const L=LOBS[code],no=m=>{IBX[uid]={lob:null,msg:m};ibSet(uid,{})};
   if(!L||L.status==="closed")return no("Diese Lobby gibt es nicht oder sie ist geschlossen.");
   if((L.banned||[]).includes(uid))return no("Du wurdest vom Spielleiter aus dieser Lobby entfernt.");
@@ -346,7 +346,7 @@ function onJoin(code,uid,d){const L=LOBS[code],no=m=>{IBX[uid]={lob:null,msg:m};
   if(Object.keys(L.members).length>=L.max)return no("Die Lobby ist voll.");
   const base=String(d.name||"Spieler").replace(/[\u0000-\u001f]/g,"").trim().slice(0,20)||"Spieler",names=Object.values(L.members).map(m=>m.n.toLowerCase());let n=base,i=2;while(names.includes(n.toLowerCase()))n=base+" "+i++;
   L.members[uid]={n,av:AVS.includes(d.av)?d.av:"🙂",col:COLS.includes(d.col)?d.col:"#3498db"};IBX[uid]={};ibLobby(code);if(!$("adm").hidden)admDraw()}
-function removeMember(c,u,why){const L=LOBS[c];if(!L||!L.members||!L.members[u])return;delete L.members[u];if(why==="kick")L.banned=[...(L.banned||[]),u];
+function removeMember(c,u,why){const L=LOBS[c];if(!L||!L.members||!L.members[u])return;if(HL&&HL.code===c)hlDrop(u);delete L.members[u];if(why==="kick")L.banned=[...(L.banned||[]),u];
   IBX[u]={lob:null,msg:why==="kick"?"Du wurdest vom Spielleiter entfernt.":"Du hast die Lobby verlassen."};ibSet(u,{});if(why==="kick")setTimeout(()=>{HOSTS[c]&&HOSTS[c].kick(u)},500);
   if(W&&W.code===c&&W.started&&!W.over){const p=W.p.find(x=>x.uid===u);if(p){p.alive=false;delete W.dev[p.n];if(W.aw)W.aw.devs=W.aw.devs.filter(x=>x!==u);if(W.last)paint(W.last)}}
   if(JL&&JL.code===c){const ti=JL.teamOf[u];if(ti!=null){teams[ti].uids=(teams[ti].uids||[]).filter(x=>x!==u);delete JL.teamOf[u];drawTeams()}}
@@ -386,8 +386,8 @@ function jeoUI(){$("addTeam").hidden=$("rnd").hidden=!!JL;$("toHub").textContent
 function admOpen(c){ADM.code=c&&LOBS[c]?c:null;ADM.man=null;go("adm")}
 function admDraw(){const b=$("admBody");b.innerHTML="";const L=ADM.code?LOBS[ADM.code]:null;L?admLobby(b,ADM.code,L):admList(b)}
 function admList(b){const mi=h("input",{type:"number",min:2,max:20,value:8,className:"cname"});mi.setAttribute("aria-label","Maximale Spielerzahl");
-  const mk=g=>h("button",{textContent:g==="jeo"?"🎯 Jeopardy-Lobby":"🐺 Werwolf-Lobby",onclick:()=>admCreate(g,Math.min(20,Math.max(2,parseInt(mi.value,10)||8)))});
-  b.append(h("div",{className:"panel"},h("h2",{textContent:"Neue Lobby erstellen"}),h("p",{className:"wtxt",textContent:"Du bist Spielleiter und Host. Lass diese Seite offen, solange gespielt wird.\nMaximale Spielerzahl:"}),mi,h("div",{className:"picks"},mk("jeo"),mk("ww"))));
+  const mk=g=>h("button",{textContent:g==="jeo"?"🎯 Jeopardy-Lobby":g==="hl"?"📈 Higher-or-Lower-Lobby":"🐺 Werwolf-Lobby",onclick:()=>admCreate(g,Math.min(20,Math.max(2,parseInt(mi.value,10)||8)))});
+  b.append(h("div",{className:"panel"},h("h2",{textContent:"Neue Lobby erstellen"}),h("p",{className:"wtxt",textContent:"Du bist Spielleiter und Host. Lass diese Seite offen, solange gespielt wird.\nMaximale Spielerzahl:"}),mi,h("div",{className:"picks"},mk("jeo"),mk("ww"),mk("hl"))));
   const ids=Object.keys(LOBS).sort((a,c)=>(LOBS[c].created||0)-(LOBS[a].created||0)),p=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Deine Lobbys"}));
   if(!ids.length)p.append(h("p",{className:"wtxt",textContent:"Noch keine Lobby."}));
   ids.forEach(c=>{const L=LOBS[c];p.append(h("div",{className:"wrow"},h("span",{textContent:c+" · "+GN[L.game]+" · "+Object.keys(L.members||{}).length+"/"+L.max+" · "+(L.status==="running"?"läuft":"offen")}),h("button",{textContent:"Verwalten",onclick:()=>admOpen(c)})))});b.append(p)}
@@ -396,7 +396,7 @@ async function admCreate(g,max){let code=null,H=null,offline=false;
     if(!await ask(netErr(e)+"\nDu kannst die Lobby trotzdem nur mit manueller Verbindung (Copy-Paste) erstellen. Fortfahren?"))return;
     code=c;offline=true;H=await Net.host(c,hostCb(c),{offline:true});break}}
   if(!H)return ask("Es konnte kein freier Code reserviert werden. Bitte versuche es nochmal.",{alert:1});
-  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="ww"?{disc:0,cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}}:{set:curName,teams:0}};admOpen(code)}
+  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="hl"?{hset:Object.keys(HLSETS())[0]}:g==="ww"?{disc:0,cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}}:{set:curName,teams:0}};admOpen(code)}
 function qrEl(link){const w=h("div",{className:"qr"});try{const q=qrcode(0,"M");q.addData(link);q.make();w.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});w.setAttribute("role","img");w.setAttribute("aria-label","QR-Code zum Einladungslink")}catch(e){w.hidden=true}return w}
 const LAST={},BROK={};
 function admLobby(b,c,L){const run=L.status==="running",mem=Object.entries(L.members||{}),link=inviteLink(c);
@@ -406,6 +406,7 @@ function admLobby(b,c,L){const run=L.status==="running",mem=Object.entries(L.mem
   const mx=h("input",{type:"number",min:Math.max(2,mem.length),max:20,value:L.max,className:"cname"});mx.setAttribute("aria-label","Maximale Spielerzahl");
   mx.onchange=()=>lbUpd(c,x=>{x.max=Math.min(20,Math.max(mem.length,2,parseInt(mx.value,10)||x.max))});sp.append(h("p",{className:"wtxt",textContent:"Maximale Spielerzahl:"}),mx);
   if(L.game==="ww"){Object.keys(L.settings.cnt).forEach(r=>{const mk=(d,t)=>h("button",{textContent:t,disabled:run,onclick:()=>lbUpd(c,x=>{x.settings.cnt[r]=Math.max(0,x.settings.cnt[r]+d)})});sp.append(h("div",{className:"wrow"},h("span",{textContent:rIco(r)+" "+r}),mk(-1,"−"),h("b",{textContent:L.settings.cnt[r]}),mk(1,"+")))});const ds=h("input",{type:"number",min:0,max:900,step:30,value:L.settings.disc||0,className:"cname",disabled:run});ds.setAttribute("aria-label","Diskussionszeit");ds.onchange=()=>lbUpd(c,x=>{x.settings.disc=Math.min(900,Math.max(0,parseInt(ds.value,10)||0))});sp.append(h("p",{className:"wtxt",textContent:"Alle übrigen Spieler werden Dorfbewohner. Dieb: 2 Karten liegen in der Mitte (höchstens 1 Dieb)."}),h("p",{className:"wtxt",textContent:"Diskussionszeit vor der Abstimmung in Sekunden (0 = aus):"}),ds)}
+  else if(L.game==="hl")hlSettings(sp,c,L,run);
   else{const sel=h("select",{disabled:run});Object.keys(sets).forEach(n=>sel.append(h("option",{textContent:n,value:n,selected:n===L.settings.set})));sel.onchange=()=>lbUpd(c,x=>{x.settings.set=sel.value});
     const tm=h("input",{type:"number",min:0,max:6,value:L.settings.teams,className:"cname",disabled:run});tm.setAttribute("aria-label","Anzahl Teams");tm.onchange=()=>lbUpd(c,x=>{x.settings.teams=Math.min(6,Math.max(0,parseInt(tm.value,10)||0))});
     sp.append(h("p",{className:"wtxt",textContent:"Fragenset:"}),sel,h("p",{className:"wtxt",textContent:"Anzahl Teams (0 = jeder spielt für sich):"}),tm)}
@@ -421,13 +422,14 @@ function admLobby(b,c,L){const run=L.status==="running",mem=Object.entries(L.mem
       h("button",{textContent:"Verbinden",onclick:async()=>{try{await ADM.man.accept(ans.value);ADM.man=null;toast("Verbindung wird aufgebaut …");admDraw()}catch(e){ask("Die Antwort ist ungültig.",{alert:1})}}}))}
   b.append(pp);
   const pk=h("div",{className:"picks"}),ac=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Spiel"}),pk);
-  pk.append(run?h("button",{textContent:"↩ Zum laufenden Spiel",onclick:()=>go(L.game==="ww"?"ww":"jeo")}):h("button",{textContent:"▶ Spiel starten",onclick:()=>admStart(c)}),h("button",{textContent:"🔄 Spiel zurücksetzen",onclick:()=>admReset(c)}),h("button",{className:"danger",textContent:"🔒 Lobby schließen",onclick:()=>admClose(c)}));b.append(ac)}
+  pk.append(run?h("button",{textContent:"↩ Zum laufenden Spiel",onclick:()=>go(L.game==="ww"?"ww":L.game==="hl"?"hl":"jeo")}):h("button",{textContent:"▶ Spiel starten",onclick:()=>admStart(c)}),h("button",{textContent:"🔄 Spiel zurücksetzen",onclick:()=>admReset(c)}),h("button",{className:"danger",textContent:"🔒 Lobby schließen",onclick:()=>admClose(c)}));b.append(ac)}
 async function admStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});
   if(L.game==="ww"){const N=uids.length,s=Object.values(L.settings.cnt).reduce((a,x)=>a+x,0);
     if(N<4)return ask("Es braucht mindestens 4 Spieler.",{alert:1});if(L.settings.cnt.Werwolf<1)return ask("Es braucht mindestens einen Werwolf.",{alert:1});if(s>N)return ask("Es gibt mehr Sonderrollen als Spieler.",{alert:1});
     wc.cnt=clone(L.settings.cnt);uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});
     W={p:uids.map(u=>({n:L.members[u].n,uid:u,r:null,alive:true,av:L.members[u].av,col:L.members[u].col})),night:1,heal:true,poison:true,lov:[],i:0,show:true,h:[],dev:{},aid:0,room:true,code:c,started:false,disc:L.settings.disc||0};
     W.p.forEach(p=>W.dev[p.n]=p.uid);setStatus(c,"running");wStart();go("ww")}
+  else if(L.game==="hl")return hlStart(c);
   else{if(!uids.length)return ask("Es sind noch keine Spieler in der Lobby.",{alert:1});
     const k=L.settings.teams;let g;if(k>0&&k<=uids.length){const a=shuffle([...uids]);g=Array.from({length:k},()=>[]);a.forEach((u,i)=>g[i%k].push(u))}else g=uids.map(u=>[u]);
     teams=g.map(us=>({name:us.map(u=>L.members[u].n).join(" & ").slice(0,60),score:0,uids:us}));active=0;
@@ -435,18 +437,19 @@ async function admStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});
     JL={code:c,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>t.uids.forEach(u=>JL.teamOf[u]=i));
     uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});newRound();setStatus(c,"running");go("jeo");drawTeams();jSync()}}
 async function admReset(c){if(!await ask("Spiel in dieser Lobby zurücksetzen? Alle Spielstände dieser Runde gehen verloren."))return;
-  if(W&&W.code===c)W=null;if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
+  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null};ibSet(u,{});setTimeout(()=>{IBX[u]={lob:baseOf(c)};sendState(u)},80)});setStatus(c,"open")}
 async function admClose(c){if(!await ask("Lobby „"+c+"“ schließen? Alle Spieler werden entfernt."))return;
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null,msg:"Die Lobby wurde vom Spielleiter geschlossen."};ibSet(u,{})});
   const H=HOSTS[c];setTimeout(()=>{H&&H.close()},600);delete HOSTS[c];
-  if(W&&W.code===c)W=null;if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
+  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
 function drawHub(){const b=$("hubBody");b.innerHTML="";
   const hs=Store.lsGet("-hostsave",{}),old=Object.keys(hs).filter(c=>!LOBS[c]);
   old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?" Die Werwolf-Runde muss neu gestartet werden.":"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];Store.lsSet("-hostsave",o);drawHub()}})))));
   b.append(h("div",{className:"hubg"},
     h("button",{className:"gcard",onclick:()=>go("jeo")},"🎯 Jeopardy (ein Gerät)",h("small",{textContent:"Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm."})),
-    h("button",{className:"gcard",onclick:()=>admOpen(null)},"🛠 Spiel leiten",h("small",{textContent:"Online-Lobby erstellen (Jeopardy oder Werwolf), Freunde einladen. Du bist Spielleiter und siehst alles."})),
+    h("button",{className:"gcard",onclick:()=>{HL=null;go("hl")}},"📈 Higher or Lower (ein Gerät)",h("small",{textContent:"Höher oder niedriger? Reihum auf einem Gerät, mit eigenen Listen."})),
+    h("button",{className:"gcard",onclick:()=>admOpen(null)},"🛠 Spiel leiten",h("small",{textContent:"Online-Lobby erstellen (Jeopardy, Werwolf oder Higher or Lower), Freunde einladen. Du bist Spielleiter und siehst alles."})),
     h("button",{className:"gcard",onclick:()=>go("pl")},"🎮 Mitspielen",h("small",{textContent:"Einer Lobby mit Einladungscode oder Link beitreten, Rolle und Aktionen auf deinem Gerät."})),
     h("button",{className:"gcard",onclick:()=>{go("jeo");view("editor")}},"✏️ Fragensets",h("small",{textContent:"Kategorien, Fragen, Bilder und Audio bearbeiten."}))));
   b.append(h("div",{className:"tools",style:"margin-top:18px"},h("button",{textContent:"📊 Erfolge & Statistik",onclick:showStats})))}
@@ -456,7 +459,7 @@ const plSend=o=>NETC?NETC.send(o):false;
 const plAct=o=>plSend(Object.assign({t:"act"},o));
 function plMsg(d){if(!d||d.t!=="state"||!d.s||typeof d.s!=="object")return;IBV=d.s;if(IBV.stat&&IBV.stat.until)IBV.stat.until=Date.now()+IBV.stat.until*1000;
   if(!IBV.lob&&IBV.msg){PM.jm=IBV.msg;const keep=IBV.msg;leaveNet(true);PM.jm=keep}
-  if(IBV&&IBV.end&&IBV.end.me)recordLocal(IBV.end.me);if(IBV&&IBV.jeo&&IBV.jeo.ph==="end"&&IBV.jeo.me)recordLocal(IBV.jeo.me);
+  if(IBV&&IBV.end&&IBV.end.me)recordLocal(IBV.end.me);if(IBV&&IBV.jeo&&IBV.jeo.ph==="end"&&IBV.jeo.me)recordLocal(IBV.jeo.me);if(IBV&&IBV.hl&&IBV.hl.ph==="end"&&IBV.hl.me)recordLocal(IBV.hl.me);
   if(IBV&&IBV.log&&IBV.log.length&&IBV.log[0]!==plMsg.l){plMsg.l=IBV.log[0]}
   plDraw()}
 function plJoin(code){code=normCode(code);if(!/^[A-Z0-9]{4,8}$/.test(code)){PM.jm="Bitte einen gültigen Code eingeben.";return plDraw()}
@@ -492,7 +495,7 @@ function plJoinForm(b){const inp=h("input",{className:"cname",maxLength:8,placeh
 function plLobby(b,lob){b.append(h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:GN[lob.game]+" · Lobby "+lob.code}),
   h("p",{className:"wtxt",textContent:lob.status==="open"?"Warte, bis der Spielleiter das Spiel startet.":lob.status==="running"?"Das Spiel läuft.":""}),chipsEl(lob.members),
   h("button",{className:"danger",textContent:"Lobby verlassen",onclick:async()=>{if(await ask("Lobby wirklich verlassen?")){plSend({t:"leave"});setTimeout(()=>{leaveNet(false);plDraw()},150)}}})));
-  lob.game==="ww"?plWW(b):plJeo(b)}
+  lob.game==="ww"?plWW(b):lob.game==="hl"?plHL(b):plJeo(b)}
 function plWW(b){const x=IBV;if(!x.role)return;const r=x.role,st=x.stat,out=st&&!st.alive.includes(r.n),ri=RI[r.role]||["❔","#222"];
   document.body.classList.toggle("wnight",!!st&&st.ph==="Nacht");document.body.classList.toggle("wday",!st||st.ph!=="Nacht");
   const c=h("div",{className:"panel",style:"margin-top:16px"},h("h2",{textContent:"Deine Rolle"}),h("button",{textContent:PM.show?"Rolle verbergen":"Rolle ansehen",onclick:()=>{PM.show=!PM.show;plDraw()}}));
@@ -522,9 +525,9 @@ function plJeo(b){const j=IBV.jeo;if(!j)return;const c=h("div",{className:"panel
   if(j.ph==="end")c.append(h("h2",{textContent:"🏆 "+j.by+" gewinnt!"}));b.append(c)}
 
 /* ===== Navigation, Daten & Speicher ===== */
-function go(s){if(s!=="ww"&&s!=="pl")document.body.classList.remove("wnight","wday");["hub","adm","ww","pl"].forEach(i=>$(i).hidden=i!==s);$("jhead").hidden=s!=="jeo";
+function go(s){if(s!=="ww"&&s!=="pl")document.body.classList.remove("wnight","wday");["hub","adm","ww","pl","hl"].forEach(i=>$(i).hidden=i!==s);$("jhead").hidden=s!=="jeo";
   if(s==="jeo"){view("game");jeoUI()}else $("game").hidden=$("editor").hidden=true;
-  if(s==="hub")drawHub();if(s==="adm")admDraw();if(s==="pl")plDraw();
+  if(s==="hub")drawHub();if(s==="adm")admDraw();if(s==="pl")plDraw();if(s==="hl")hlDraw();
   if(s==="ww"){if(W&&W.last)paint(W.last);else{go("adm");return}}window.scrollTo(0,0)}
 const dl=(name,txt)=>{const a=h("a",{href:URL.createObjectURL(new Blob([txt],{type:"application/json"})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 const mb=n=>n==null?"?":(n/1048576).toFixed(1)+" MB";

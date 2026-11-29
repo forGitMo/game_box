@@ -1,0 +1,74 @@
+/* Verbindungsschicht: WebRTC über PeerJS (Vermittler: PeerJS-Cloud) oder manuell per Copy-Paste.
+   Der Host (Spielleiter) ist die Autorität. Nachrichten laufen Punkt-zu-Punkt, nie an alle. */
+const Net=(()=>{
+  const PREFIX="spielebox-",ICE=[{urls:"stun:stun.l.google.com:19302"}],now=()=>Date.now();
+  const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=s=>JSON.parse(decodeURIComponent(escape(atob(String(s).trim()))));
+  const desc=d=>({type:d.type,sdp:d.sdp});
+  const gather=pc=>new Promise(res=>{if(pc.iceGatheringState==="complete")return res();const f=()=>{if(pc.iceGatheringState==="complete"){pc.removeEventListener("icegatheringstatechange",f);res()}};pc.addEventListener("icegatheringstatechange",f);setTimeout(res,5000)});
+  /* DataChannel -> Objekt mit derselben Schnittstelle wie eine PeerJS-DataConnection */
+  function chan(dc){const L={data:[],close:[],error:[],open:[]};
+    const o={send:x=>dc.send(JSON.stringify(x)),close:()=>{try{dc.close()}catch(e){}},get open(){return dc.readyState==="open"},on:(ev,f)=>{(L[ev]=L[ev]||[]).push(f)}};
+    dc.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}L.data.forEach(f=>f(d))};
+    dc.onclose=()=>L.close.forEach(f=>f());dc.onerror=()=>L.error.forEach(f=>f());return o}
+  const okPid=p=>typeof p==="string"&&/^[a-z0-9]{6,32}$/.test(p);
+
+  /* ---------- Host ---------- */
+  function host(code,cb,opt){return new Promise((resolve,reject)=>{
+    const off=!!(opt&&opt.offline);
+    if(!off&&typeof Peer==="undefined")return reject({type:"no-peerjs"});
+    const peer=off?{on(){},destroy(){},reconnect(){}}:new Peer(PREFIX+code.toLowerCase()),conns=new Map();let opened=false,closed=false;
+    const H={code,
+      send(pid,obj){const e=conns.get(pid);if(e&&e.ok){try{e.c.send(obj);return true}catch(x){}}return false},
+      online:pid=>{const e=conns.get(pid);return !!(e&&e.ok)},
+      kick(pid){const e=conns.get(pid);if(e){e.ok=false;conns.delete(pid);try{e.c.close()}catch(x){}}},
+      close(){closed=true;clearInterval(sweep);conns.forEach(e=>{try{e.c.close()}catch(x){}});try{peer.destroy()}catch(x){}},
+      async manualOffer(){const pc=new RTCPeerConnection({iceServers:ICE}),dc=pc.createDataChannel("spielebox");attach(chan(dc));
+        await pc.setLocalDescription(await pc.createOffer());await gather(pc);
+        return {offer:enc(desc(pc.localDescription)),accept:async a=>{await pc.setRemoteDescription(dec(a))}}}};
+    function attach(c){let pid=null;
+      c.on("data",d=>{if(!d||typeof d!=="object")return;
+        if(!pid){if(d.t==="hello"&&okPid(d.pid)){pid=d.pid;const old=conns.get(pid);if(old&&old.c!==c){try{old.c.close()}catch(x){}}conns.set(pid,{c,ok:true,last:now()});cb.onStatus&&cb.onStatus(pid,true);cb.onMsg(pid,{t:"hello"})}return}
+        const e=conns.get(pid);if(!e||e.c!==c)return;e.last=now();
+        if(d.t==="ping"){try{c.send({t:"pong"})}catch(x){}return}
+        cb.onMsg(pid,d)});
+      const gone=()=>{if(!pid)return;const e=conns.get(pid);if(e&&e.c===c&&e.ok){e.ok=false;cb.onStatus&&cb.onStatus(pid,false)}};
+      c.on("close",gone);c.on("error",gone)}
+    peer.on("connection",attach);
+    peer.on("open",()=>{opened=true;resolve(H)});
+    peer.on("error",e=>{if(!opened){try{peer.destroy()}catch(x){}reject(e)}else cb.onError&&cb.onError(e)});
+    peer.on("disconnected",()=>{if(!closed&&opened)try{peer.reconnect()}catch(x){}});
+    const sweep=setInterval(()=>{conns.forEach((e,pid)=>{if(e.ok&&now()-e.last>15000){e.ok=false;try{e.c.close()}catch(x){}cb.onStatus&&cb.onStatus(pid,false)}})},5000);
+    if(off){opened=true;resolve(H)}
+  })}
+
+  /* ---------- Client (Spieler) ---------- */
+  function join(code,cb){let peer=null,conn=null,want=true,tries=0,last=now(),timer=null;
+    const C={send(o){try{if(conn&&conn.open){conn.send(o);return true}}catch(x){}return false},
+      close(){want=false;clearInterval(hb);clearTimeout(timer);try{conn&&conn.close()}catch(x){}try{peer&&peer.destroy()}catch(x){}cb.onStatus("closed")}};
+    const retry=()=>{if(!want)return;cb.onStatus("retry");clearTimeout(timer);timer=setTimeout(go,Math.min(10000,1500*Math.pow(1.6,tries++)))};
+    function run(){const c=peer.connect(PREFIX+code.toLowerCase(),{reliable:true});conn=c;
+      const to=setTimeout(()=>{if(conn===c&&!c.open){try{c.close()}catch(x){}retry()}},12000);
+      c.on("open",()=>{clearTimeout(to);tries=0;last=now();c.send({t:"hello",pid:cb.pid});cb.onStatus("online");cb.onOpen&&cb.onOpen()});
+      c.on("data",d=>{last=now();if(d&&d.t==="pong")return;cb.onMsg(d)});
+      const bad=()=>{clearTimeout(to);if(conn===c)retry()};c.on("close",bad);c.on("error",bad)}
+    function go(){if(!want)return;cb.onStatus("connecting");try{conn&&conn.close()}catch(x){}
+      if(peer&&peer.open&&!peer.destroyed)return run();
+      try{peer&&peer.destroy()}catch(x){}
+      if(typeof Peer==="undefined"){cb.onStatus("nopeerjs");return}
+      peer=new Peer();peer.on("open",run);
+      peer.on("error",e=>{if(e.type==="peer-unavailable")cb.onStatus("nohost");retry()})}
+    const hb=setInterval(()=>{if(!want)return;if(conn&&conn.open){if(now()-last>14000){try{conn.close()}catch(x){}retry();return}try{conn.send({t:"ping"})}catch(x){}}},4000);
+    go();return C}
+
+  async function joinManual(offer,cb){const pc=new RTCPeerConnection({iceServers:ICE});let ch=null,last=now(),hb=null;
+    pc.ondatachannel=e=>{const dc=e.channel;ch=chan(dc);
+      const op=()=>{last=now();ch.send({t:"hello",pid:cb.pid});cb.onStatus("online");cb.onOpen&&cb.onOpen()};
+      if(dc.readyState==="open")op();else dc.onopen=op;
+      ch.on("data",d=>{last=now();if(d&&d.t==="pong")return;cb.onMsg(d)});
+      ch.on("close",()=>{clearInterval(hb);cb.onStatus("closed")})};
+    await pc.setRemoteDescription(dec(offer));await pc.setLocalDescription(await pc.createAnswer());await gather(pc);
+    hb=setInterval(()=>{if(ch&&ch.open){if(now()-last>14000){ch.close();return}try{ch.send({t:"ping"})}catch(x){}}},4000);
+    return {answer:enc(desc(pc.localDescription)),send(o){try{if(ch&&ch.open){ch.send(o);return true}}catch(x){}return false},close(){clearInterval(hb);try{ch&&ch.close()}catch(x){}try{pc.close()}catch(x){}}}}
+
+  return {host,join,joinManual,enc,dec};
+})();

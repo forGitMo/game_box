@@ -1,0 +1,44 @@
+# Spielebox (GitHub Pages, ohne Backend)
+
+Jeopardy und Werwolf im Minecraft-Stil. Reine statische Website: HTML, CSS, JavaScript. Kein eigener Server, kein Supabase/Firebase.
+
+## Veröffentlichen auf GitHub Pages (das musst du selbst tun)
+
+1. Auf github.com einloggen → **New repository** → Name z. B. `spielebox`. Bei GitHub Free muss das Repository **Public** sein.
+2. **Add file → Upload files**: den **Inhalt** dieses Ordners hochziehen (`index.html`, `css/`, `js/`, `assets/`, `.nojekyll`, `README.md`). `index.html` muss direkt im Hauptverzeichnis liegen. Mit **Commit changes** bestätigen.
+3. **Settings → Pages**: unter *Build and deployment* → *Source*: **Deploy from a branch**, Branch **main**, Ordner **/ (root)** → **Save**.
+4. Nach 1–2 Minuten erscheint oben die Adresse `https://DEINNAME.github.io/spielebox/`. Diesen Link testen.
+5. Updates: Dateien erneut hochladen (überschreiben). Alle Pfade sind relativ, die Seite läuft auch in einem Unterordner.
+
+Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8000` öffnen (nicht per Doppelklick, wegen Schriften).
+
+## So spielt man online
+
+- **Spielleiter**: Hub → *Spiel leiten* → Lobby (Jeopardy oder Werwolf) erstellen → Code oder Einladungslink verschicken → Einstellungen → *Spiel starten*. **Die Seite muss während des Spiels offen bleiben.** Der Spielleiter-Browser ist der Host und die einzige Autorität.
+- **Spieler**: Link öffnen (oder Hub → *Mitspielen*), Profil anlegen (einmalig), Code eingeben. Rolle und Aktionen erscheinen auf dem eigenen Gerät.
+- Verbindungsabbruch: Spieler verbinden sich automatisch neu (Status wird angezeigt), der Spielleiter sieht „offline“ (📴).
+- Manueller Modus (Copy-Paste), falls der Vermittler nicht erreichbar ist: Spielleiter → *Spieler manuell hinzufügen*, Text an den Spieler schicken, Antwort zurückkopieren.
+
+## Daten & Speicher
+
+Alles liegt im Browser (localStorage für Einstellungen/Profile/Statistik/Fragensets, IndexedDB für Bilder und Audio). Es bleibt nach Neuladen erhalten.
+⚙ Einstellungen → **Export/Backup (JSON)**, **Import**, **Alles zurücksetzen** und Speicherstatus (belegt, dauerhaft gesichert, Alter des letzten Backups).
+
+## Ehrliche Einschränkungen
+
+1. **Keine echte Admin-Sicherheit.** Ohne Server kann niemand Rechte durchsetzen. „Spielleiter“ ist, wer die Lobby erstellt hat und deren Host ist. Spieler können nur Nachrichten an den Host senden, der sie prüft (Vote-IDs, Lebend-Status, Team-Zuordnung, Sperrliste). Wer aber die Entwicklertools bedient, kann seinen **eigenen** Browser verändern (z. B. eigene Statistik, eigene Anzeige). Für Freundesrunden okay, nicht für Wettbewerbe.
+2. **Geheimnisse:** Rollen und Antworten werden nur Punkt-zu-Punkt an den jeweiligen Spieler gesendet. Der Spielleiter sieht alles (gewollt). Wer die Rolle seines eigenen Geräts anzeigt, kann sie natürlich weitererzählen.
+3. **Signalisierung ist nötig.** Für Online-Multiplayer braucht WebRTC einen Vermittler. Verwendet wird der kostenlose öffentliche **PeerJS-Cloud-Dienst** (nur zum Verbindungsaufbau) sowie Google-STUN und PeerJS-TURN-Relay. Das sind externe Dienste ohne Garantie. Fällt PeerJS-Cloud aus, hilft nur der manuelle Modus (nur STUN, funktioniert nicht in jedem Netz).
+4. **Netzwerke:** Manche Mobilfunk-/Firmen-/Schul-Netze blockieren WebRTC. Dann klappt die Verbindung evtl. nicht.
+5. **Hostverlust:** Lädt der Spielleiter die Seite neu oder schließt sie, ist die laufende Runde beendet (Lobby und Spielstand sind nur im Arbeitsspeicher). Jeopardy-Fragensets und Ein-Gerät-Stand bleiben gespeichert.
+6. **Profile/Statistiken** gelten nur im jeweiligen Browser, werden nicht synchronisiert. Backup nutzen. Safari kann Daten bei längerer Nichtnutzung löschen. Im Privatmodus gehen Daten verloren.
+7. **Gemeinsamer Speicher:** Alle `*.github.io`-Seiten desselben Kontos teilen sich den Browser-Ursprung; die Schlüssel sind deshalb mit `jeopardy-minecraft-v1` präfixiert.
+8. Daten aus dem alten Claude-Artefakt werden nicht automatisch übernommen. Dort Fragen als Text exportieren („Text erzeugen“) und hier mit „Text laden“ einfügen.
+9. Bilder werden verkleinert in IndexedDB gespeichert. Der Text-Export enthält nur Verweise; für Bilder/Audio das JSON-Backup nutzen. Spieler-Geräte erhalten Bilder bis ca. 150 KB.
+10. Nicht umgesetzt: lokale PIN für den Spielleiterbereich (wäre ohnehin nur Scheinschutz), Werwolf an einem Gerät.
+
+## Entwicklung/Tests
+
+`npm install jsdom fake-indexeddb` und `node tests/run.js` (Mock-Netzwerk für PeerJS: Lobby, Beitritt, Rollen-Geheimhaltung, ganzes Werwolf-Spiel, Kick/Sperre, Wiederverbinden, Buzzer, Statistik, Export/Import). **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
+
+PeerJS 1.5.5 (MIT) liegt lokal in `js/vendor/`, Schriften (Press Start 2P, VT323; OFL) in `assets/fonts/`.

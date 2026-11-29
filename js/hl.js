@@ -1,85 +1,104 @@
-/* ===== Higher or Lower: ein Gerät (Reihum) oder Online-Lobby (alle gleichzeitig) ===== */
+/* ===== Higher or Lower als Zahlenstrahl: Karten richtig einsortieren, 3 Leben pro Team ===== */
 const HL_BUILTIN={
  "Städte (Einwohner)":{unit:"Einwohner",items:[["Berlin",3750000],["Hamburg",1890000],["München",1510000],["Köln",1090000],["Frankfurt am Main",770000],["Stuttgart",630000],["Leipzig",620000],["Dresden",560000],["Wien",2000000],["Zürich",440000],["Paris",2100000],["London",8800000],["Madrid",3300000],["Rom",2800000],["New York",8300000],["Tokio",14000000],["Istanbul",15500000]]},
  "Berge (Höhe in m)":{unit:"m",items:[["Brocken",1141],["Großer Arber",1456],["Feldberg (Schwarzwald)",1493],["Watzmann",2713],["Zugspitze",2962],["Mount Fuji",3776],["Großglockner",3798],["Matterhorn",4478],["Mont Blanc",4806],["Elbrus",5642],["Kilimandscharo",5895],["Denali",6190],["Aconcagua",6961],["Mount Everest",8849]]},
  "Länder (Fläche in km²)":{unit:"km²",items:[["Schweiz",41300],["Österreich",83900],["Island",103000],["Italien",301300],["Deutschland",357600],["Spanien",506000],["Frankreich",551700],["Indien",3287000],["Australien",7692000],["Brasilien",8516000],["China",9597000],["USA",9834000],["Kanada",9985000],["Russland",17098000]]},
- "Flüsse (Länge in km)":{unit:"km",items:[["Themse",346],["Weser",452],["Main",524],["Seine",777],["Oder",854],["Elbe",1094],["Rhein",1230],["Donau",2850],["Wolga",3530],["Jangtse",6300],["Amazonas",6400],["Nil",6650]]},
- "Tiere (Höchstgeschwindigkeit, ca. km/h)":{unit:"km/h",items:[["Elefant",40],["Usain Bolt",44],["Hauskatze",48],["Giraffe",55],["Grizzlybär",56],["Strauß",70],["Löwe",80],["Gepard",110],["Wanderfalke (Sturzflug)",320]]}
+ "Flüsse (Länge in km)":{unit:"km",items:[["Themse",346],["Neckar",367],["Inn",517],["Mosel",545],["Weser",452],["Main",524],["Seine",777],["Oder",854],["Elbe",1094],["Rhein",1230],["Donau",2850],["Wolga",3530],["Jangtse",6300],["Amazonas",6400],["Nil",6650]]},
+ "Tiere (Höchstgeschwindigkeit, ca. km/h)":{unit:"km/h",items:[["Elefant",40],["Hase",70],["Pferd",70],["Usain Bolt",44],["Hauskatze",48],["Giraffe",55],["Grizzlybär",56],["Strauß",70],["Löwe",80],["Gepard",110],["Wanderfalke (Sturzflug)",320]]}
 };
 const HLSETS=()=>Object.assign({},HL_BUILTIN,Store.lsGet("-hlsets",{}));
+const LIVES=3,hearts=n=>"❤️".repeat(Math.max(0,n))+"🖤".repeat(Math.max(0,LIVES-n));
 let HL=null;
 const hlFmt=(v,u)=>Number(v).toLocaleString("de-DE")+(u?" "+u:"");
-const hlSeq=n=>{const s=HLSETS()[n];return s?shuffle(s.items.map(x=>({n:x[0],v:+x[1]}))):[]};
-const hlOk=(g,a,b)=>b.v===a.v||(g==="h"?b.v>a.v:b.v<a.v);
-const hlMenu=()=>{if(HL&&HL.mode==="room")go("hub");else{HL=null;go("hub")}};
+const hlMenu=()=>{if(HL&&HL.mode==="solo")HL=null;go("hub")};
 $("hlMenu").onclick=hlMenu;$("hlLobby").onclick=()=>admOpen(HL?HL.code:null);
-
-function hlDraw(){const b=$("hlBody");b.innerHTML="";$("hlLobby").hidden=!(HL&&HL.mode==="room");
-  if(!HL)return hlSetupUI(b);HL.mode==="room"?hlHostUI(b):hlSoloUI(b)}
-function hlSettings(sp,c,L,run){const sel=h("select",{disabled:run});sel.setAttribute("aria-label","Kategorie");Object.keys(HLSETS()).forEach(n=>sel.append(h("option",{value:n,textContent:n,selected:n===L.settings.hset})));
-  sel.onchange=()=>lbUpd(c,x=>{x.settings.hset=sel.value});sp.append(h("p",{className:"wtxt",textContent:"Kategorie:"}),sel,h("p",{className:"wtxt",textContent:"Alle spielen gleichzeitig. Wer falsch liegt, scheidet aus. Gewinner: der Letzte oder die längste Serie."}))}
-function hlSetupUI(b){const sets=HLSETS(),sel=h("select",{});sel.setAttribute("aria-label","Kategorie");Object.keys(sets).forEach(n=>sel.append(h("option",{value:n,textContent:n,selected:n===(hlSetupUI.s||""),})));
-  const pi=h("input",{className:"cname",value:hlSetupUI.p||"Spieler 1",placeholder:"Namen, mit Komma getrennt"});pi.setAttribute("aria-label","Spielernamen");
-  b.append(h("div",{className:"panel"},h("h2",{textContent:"📈 Higher or Lower"}),h("p",{className:"wtxt",textContent:"Ist der Wert der nächsten Karte höher oder niedriger? Reihum spielt jeder eine Serie, bis er falsch liegt. Die längste Serie gewinnt.\nOnline mit eigenen Handys: Hub → Spiel leiten → Higher-or-Lower-Lobby."}),
-    h("p",{className:"wtxt",textContent:"Kategorie:"}),sel,h("p",{className:"wtxt",textContent:"Spieler (Komma getrennt):"}),pi,
-    h("button",{className:"good",textContent:"▶ Starten",onclick:()=>{hlSetupUI.s=sel.value;hlSetupUI.p=pi.value;const nm=pi.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,8);if(!nm.length)return;if(hlSeq(sel.value).length<3)return ask("Diese Liste braucht mindestens 3 Einträge.",{alert:1});
-      HL={mode:"solo",set:sel.value,pl:nm.map(n=>({n,streak:0,done:false})),turn:0,phase:"q",i:0};HL.seq=hlSeq(HL.set);hlDraw()}})));
-  const nm=h("input",{className:"cname",placeholder:"Name der Liste, z. B. Filme (Einnahmen)"}),un=h("input",{className:"cname",placeholder:"Einheit, z. B. Mio. $"}),ta=h("textarea",{className:"cname",rows:5,placeholder:"Pro Zeile: Name; Zahl\\nBeispiel:\\nTitanic; 2264"});
+const hlPick=(sel,l)=>Object.keys(HLSETS()).filter(n=>(sel||[]).includes(n));
+/* ---- Engine (läuft im Spielleiter-Browser bzw. auf dem Einzelgerät) ---- */
+function zsInit(o){HL={mode:o.mode,code:o.code,sets:o.sets,base:o.base,teams:o.teams.map(t=>Object.assign({lives:LIVES,alive:true,ok:0,okAll:0,score:0},t)),strahl:0,rid:0,eid:"h"+Date.now()};zsStrahl()}
+function zsStrahl(){HL.strahl++;HL.set=HL.sets[HL.strahl-1];const S=HLSETS()[HL.set];HL.unit=S.unit;const items=shuffle(S.items.map(x=>({n:x[0],v:+x[1]})));
+  const vs=items.map(x=>x.v).sort((a,b)=>a-b),med=vs[Math.floor(vs.length/2)];let bi=0;items.forEach((x,i)=>{if(Math.abs(x.v-med)<Math.abs(items[bi].v-med))bi=i});
+  HL.axis=[items.splice(bi,1)[0]];HL.deck=items;HL.teams.forEach(t=>{t.lives=LIVES;t.alive=true;t.ok=0});HL.sres=null;HL.turn=(HL.strahl-1)%HL.teams.length;zsAsk()}
+function zsAsk(){HL.rid++;HL.phase="place";HL.card=HL.deck.pop();HL.last=null;zsPush()}
+function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;if(!L.ok)ax.splice(idx,0,{n:L.card.n,v:L.card.v});ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
+function zsPlace(slot){if(!HL||HL.phase!=="place")return;const t=HL.teams[HL.turn],c=HL.card,ax=HL.axis;
+  const ok=slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v),ts=ax.filter(x=>x.v<c.v).length;
+  HL.last={ok,slot,ts,card:{n:c.n,v:c.v},by:t.n};t.total=(t.total||0)+1;
+  if(ok){t.ok++;t.okAll++;ax.splice(slot,0,{n:c.n,v:c.v})}else{t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
+  HL.phase="rev";const rid=HL.rid;zsPush();sfx(ok?"ok":"bad");clearTimeout(HL.tm);if(HL.mode==="room")HL.tm=setTimeout(()=>{if(HL&&HL.phase==="rev"&&HL.rid===rid)zsAdvance()},4500)}
+function zsAdvance(){if(!HL||HL.phase!=="rev")return;clearTimeout(HL.tm);const al=HL.teams.filter(t=>t.alive).length,multi=HL.teams.length>1;
+  if((multi?al<=1:al===0)||HL.deck.length===0)return zsStrahlEnd();let i=HL.turn;do{i=(i+1)%HL.teams.length}while(!HL.teams[i].alive);HL.turn=i;zsAsk()}
+function zsStrahlEnd(){clearTimeout(HL.tm);const T=HL.teams,al=T.filter(t=>t.alive),pts=HL.base*HL.strahl;let win=[],aw=pts;
+  if(T.length===1){const t=T[0];win=t.lives>0?[t]:[];aw=Math.round(pts*t.lives/LIVES);t.score+=aw}
+  else{if(al.length===1)win=al;else if(al.length){const m=Math.max(...al.map(t=>t.lives)),c=al.filter(t=>t.lives===m),o=Math.max(...c.map(t=>t.ok));win=c.filter(t=>t.ok===o)}win.forEach(t=>t.score+=pts)}
+  HL.sres={win:win.map(t=>t.n),pts:aw};HL.phase="sEnd";zsPush();if(win.length)sfx("fan")}
+function zsNext(){if(!HL||HL.phase!=="sEnd")return;HL.strahl<HL.sets.length?zsStrahl():zsFinish()}
+function zsFinish(){if(!HL)return;clearTimeout(HL.tm);HL.phase="end";const r=[...HL.teams].sort((a,b)=>b.score-a.score),top=r[0].score,win=r.filter(t=>t.score===top&&top>0);HL.rank=r;HL.winners=win;
+  if(HL.mode==="room")HL.teams.forEach(t=>{const w=win.includes(t),ach=t.okAll>=10?["orakel"]:[];t.me={id:HL.eid,game:"hl",win:w,pts:t.score,info:"Platz "+(r.indexOf(t)+1)+" von "+r.length+" · "+t.score+" Punkte",ach}});
+  zsPush();if(HL.mode==="room")setStatus(HL.code,"open");if(win.length)confetti(2500)}
+function zsPayload(t){const d=zsDisp(),L=HL.last,T=HL.teams[HL.turn];
+  const p={ph:HL.phase,rid:HL.rid,strahl:{i:HL.strahl,of:HL.sets.length,set:HL.set,unit:HL.unit,pts:HL.base*HL.strahl},axis:d.list,idx:d.idx,card:HL.phase==="place"&&HL.card?{n:HL.card.n}:null,turn:T.n,myTurn:HL.phase==="place"&&T===t,
+    teams:HL.teams.map(x=>({n:x.n,lives:x.lives,score:x.score,alive:x.alive})),me:{lives:t.lives,alive:t.alive,score:t.score}};
+  if(HL.phase==="rev"&&L)p.last={ok:L.ok,by:L.by,card:L.card,left:(d.list[d.idx-1]||{}).n,right:(d.list[d.idx+1]||{}).n};
+  if(HL.phase==="sEnd")p.sres=HL.sres;if(HL.phase==="end"){p.ranking=HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte");p.win=HL.winners.includes(t);p.me2=t.me}return p}
+function zsPush(){if(HL.mode==="room")HL.teams.forEach(t=>ibSet(t.uid,{hl:zsPayload(t)}));hlDraw()}
+/* ---- Lobby-Anbindung ---- */
+function hlStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(!uids.length)return ask("Es sind noch keine Spieler in der Lobby.",{alert:1});
+  const sets=hlPick(L.settings.hsets);if(!sets.length)return ask("Wähle mindestens eine Kategorie.",{alert:1});
+  zsInit({mode:"room",code:c,sets,base:L.settings.hbase||100,teams:uids.map(u=>({uid:u,n:L.members[u].n,av:L.members[u].av}))});
+  uids.forEach(u=>{IBX[u]=Object.assign({lob:baseOf(c)},{hl:zsPayload(HL.teams.find(t=>t.uid===u))})});setStatus(c,"running");go("hl")}
+function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="place"||d.rid!==HL.rid||!Number.isInteger(d.slot))return;if(HL.teams[HL.turn].uid!==uid)return;zsPlace(d.slot)}
+function hlDrop(u){if(!HL||HL.mode!=="room")return;const t=HL.teams.find(x=>x.uid===u);if(!t||!t.alive)return;if(HL.phase==="place"&&HL.teams[HL.turn]===t){t.lives=1;zsPlace(-1)}else{t.lives=0;t.alive=false;zsPush()}}
+function hlSettings(sp,c,L,run){const sel=L.settings.hsets||[],box=h("div",{});
+  Object.keys(HLSETS()).forEach(n=>{const cb=h("input",{type:"checkbox",checked:sel.includes(n),disabled:run});cb.setAttribute("aria-label",n);cb.onchange=()=>lbUpd(c,x=>{const s=new Set(x.settings.hsets||[]);cb.checked?s.add(n):s.delete(n);x.settings.hsets=[...s]});box.append(h("label",{className:"wrow"},cb,h("span",{textContent:" "+n})))});
+  const bp=h("input",{type:"number",min:10,step:10,value:L.settings.hbase||100,className:"cname",disabled:run});bp.setAttribute("aria-label","Basispunkte");bp.onchange=()=>lbUpd(c,x=>{x.settings.hbase=Math.max(10,parseInt(bp.value,10)||100)});
+  sp.append(h("p",{className:"wtxt",textContent:"Kategorien (jede ist ein Zahlenstrahl, in dieser Reihenfolge):"}),box,h("p",{className:"wtxt",textContent:"Punkte für den 1. Zahlenstrahl (der n-te gibt n-mal so viele):"}),bp,
+    h("p",{className:"wtxt",textContent:"Jeder Spieler ist ein Team mit 3 Leben. Reihum sortiert jeder eine Karte auf dem Strahl ein. Falsch = 1 Leben weniger. Wer zuletzt steht oder die meisten Leben hat, bekommt die Punkte."}))}
+/* ---- Darstellung ---- */
+function hlDraw(){const b=$("hlBody");b.innerHTML="";$("hlLobby").hidden=!(HL&&HL.mode==="room");if(!HL)return hlSetupUI(b);zsView(b,HL.mode==="solo")}
+const zsTeams=(T,turn,mark)=>h("div",{className:"zteams"},...T.map((t,i)=>h("div",{className:"zt"+(mark&&i===turn?" on":"")+(t.alive?"":" dead"),textContent:t.n+"\n"+hearts(t.lives)+"\n"+t.score+" P"})));
+function zsAxis(list,unit,onSlot){const w=h("div",{className:"axis"}),row=h("div",{className:"arow"});
+  w.append(h("div",{className:"alabel"},h("span",{textContent:"◀ niedrig"}),h("span",{textContent:"hoch ▶"})));
+  for(let i=0;i<=list.length;i++){if(onSlot){const s=h("button",{className:"slot",textContent:"▾"});s.setAttribute("aria-label","Hier einsortieren, Position "+(i+1));s.onclick=()=>onSlot(i);row.append(s)}else row.append(h("span",{className:"gap"}));
+    if(i<list.length){const x=list[i],c=h("div",{className:"zc"+(x.f?" "+x.f:"")},h("b",{textContent:x.n}),h("span",{textContent:hlFmt(x.v,unit)}));row.append(c)}}
+  w.append(row);return w}
+function zsView(b,solo){const t=HL.teams[HL.turn],u=HL.unit,d=zsDisp();
+  b.append(h("p",{className:"hint",textContent:"Zahlenstrahl "+HL.strahl+"/"+HL.sets.length+" · "+HL.set+" · "+HL.base*HL.strahl+" Punkte"}));
+  if(HL.phase==="end"){b.append(h("div",{className:"panel"},h("h2",{textContent:"🏆 "+(HL.winners.length?HL.winners.map(x=>x.n).join(" & ")+" gewinnt!":"Kein Sieger")}),h("p",{className:"wtxt",textContent:HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte").join("\n")}),
+    h("div",{className:"picks"},solo?h("button",{className:"good",textContent:"🔁 Nochmal",onclick:()=>{HL=null;hlDraw()}}):h("button",{className:"good",textContent:"🔁 Neue Runde",onclick:()=>hlStart(HL.code)}),solo?h("button",{textContent:"🏠 Menü",onclick:hlMenu}):h("button",{textContent:"Zur Lobby",onclick:()=>{const c=HL.code;HL=null;admOpen(c)}}))));return}
+  b.append(zsTeams(HL.teams,HL.turn,HL.phase==="place"||HL.phase==="rev"));
+  if(HL.phase==="sEnd"){const s=HL.sres,last=HL.strahl>=HL.sets.length;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:"Zahlenstrahl geschafft"}),h("p",{className:"wtxt",textContent:(s.win.length?"🏅 "+s.win.join(" & ")+" bekommt"+(s.win.length>1?"en":"")+" "+s.pts+" Punkte.":"Niemand bekommt Punkte.")}),
+    h("button",{className:"good",textContent:last?"Zum Endergebnis":"▶ Nächster Zahlenstrahl",onclick:zsNext})));return}
+  if(HL.phase==="place"){b.append(h("div",{className:"hlcard big"},h("small",{textContent:t.n+" sortiert ein"}),h("b",{textContent:HL.card.n}),h("span",{textContent:"? "+(u||"")})),
+    h("p",{className:"hint",textContent:solo?"Tippe auf ▾ an die Stelle, wo die Karte hingehört.":"⏳ Wartet auf "+t.n+" …"}),zsAxis(d.list,u,solo?zsPlace:null));
+    if(!solo)b.append(h("div",{className:"picks"},h("button",{textContent:"⏭ Zug überspringen (−1 Leben)",onclick:()=>zsPlace(-1)}),h("button",{className:"danger",textContent:"Spiel beenden",onclick:zsFinish})));
+    else b.append(h("div",{className:"picks"},h("button",{className:"danger",textContent:"Spiel beenden",onclick:async()=>{if(await ask("Spiel beenden?"))zsFinish()}})))}
+  else{const L=HL.last;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:L.ok?"✅ Richtig!":"❌ Falsch – "+L.by+" verliert ein Leben"}),
+    h("p",{className:"wtxt",textContent:"„"+L.card.n+"“ ("+hlFmt(L.card.v,u)+") gehört zwischen "+((d.list[d.idx-1]||{}).n||"–")+" und "+((d.list[d.idx+1]||{}).n||"–")+"."}),h("button",{textContent:"Weiter",onclick:zsAdvance})))}}
+function hlSetupUI(b){const sets=HLSETS(),names=Object.keys(sets);hlSetupUI.sel=hlSetupUI.sel||names.slice(0,3);
+  const box=h("div",{});names.forEach(n=>{const cb=h("input",{type:"checkbox",checked:hlSetupUI.sel.includes(n)});cb.setAttribute("aria-label",n);cb.onchange=()=>{hlSetupUI.sel=names.filter(k=>k===n?cb.checked:hlSetupUI.sel.includes(k))};box.append(h("label",{className:"wrow"},cb,h("span",{textContent:" "+n})))});
+  const pi=h("input",{className:"cname",value:hlSetupUI.p||"Team 1, Team 2",placeholder:"Teamnamen, mit Komma getrennt"});pi.setAttribute("aria-label","Teamnamen");
+  const bp=h("input",{type:"number",min:10,step:10,className:"cname",value:hlSetupUI.b||100});bp.setAttribute("aria-label","Basispunkte");
+  b.append(h("div",{className:"panel"},h("h2",{textContent:"📈 Higher or Lower – Zahlenstrahl"}),h("p",{className:"wtxt",textContent:"Auf der Achse liegt eine Karte mit Wert. Reihum sortiert jedes Team eine neue Karte ein (höher oder niedriger als die bekannten). Falsch = 1 von 3 Leben weg. Wer zuletzt steht oder die meisten Leben hat, bekommt die Punkte des Zahlenstrahls, dann folgt der nächste.\nOnline mit eigenen Handys: Hub → Spiel leiten → Higher-or-Lower-Lobby."}),
+    h("p",{className:"wtxt",textContent:"Kategorien (Reihenfolge der Zahlenstrahlen):"}),box,h("p",{className:"wtxt",textContent:"Teams (Komma getrennt):"}),pi,h("p",{className:"wtxt",textContent:"Punkte für den 1. Zahlenstrahl (der n-te gibt n-mal so viele):"}),bp,
+    h("button",{className:"good",textContent:"▶ Starten",onclick:()=>{hlSetupUI.p=pi.value;hlSetupUI.b=bp.value;const nm=pi.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,6),sl=hlPick(hlSetupUI.sel);if(!nm.length||!sl.length)return ask("Mindestens ein Team und eine Kategorie wählen.",{alert:1});
+      zsInit({mode:"solo",sets:sl,base:Math.max(10,parseInt(bp.value,10)||100),teams:nm.map(n=>({n}))});}})));
+  const nm=h("input",{className:"cname",placeholder:"Name der Liste, z. B. Filme (Einnahmen)"}),un=h("input",{className:"cname",placeholder:"Einheit, z. B. Mio. $"}),ta=h("textarea",{className:"cname",rows:5,placeholder:"Pro Zeile: Name; Zahl\nBeispiel:\nTitanic; 2264"});
   [nm,un,ta].forEach((e,i)=>e.setAttribute("aria-label",["Listenname","Einheit","Einträge"][i]));
   const d=h("details",{className:"panel",style:"margin-top:16px"},h("summary",{textContent:"✏️ Eigene Liste anlegen"}),nm,un,ta,h("button",{textContent:"Liste speichern",onclick:()=>{const items=ta.value.split("\n").map(l=>l.split(/;|\t/)).map(x=>[(x[0]||"").trim(),parseFloat(String(x[1]||"").replace(",","."))]).filter(x=>x[0]&&isFinite(x[1]));
-      const n=nm.value.trim();if(!n||items.length<3)return ask("Name und mindestens 3 Zeilen im Format „Name; Zahl“ nötig.",{alert:1});if(HL_BUILTIN[n])return ask("Dieser Name ist schon vergeben.",{alert:1});
-      const o=Store.lsGet("-hlsets",{});o[n]={unit:un.value.trim(),items};Store.lsSet("-hlsets",o);toast("Liste gespeichert");hlSetupUI.s=n;hlDraw()}}));
-  const mine=Object.keys(Store.lsGet("-hlsets",{}));if(mine.length)d.append(h("p",{className:"wtxt",textContent:"Eigene Listen: "+mine.join(", ")}),h("button",{className:"danger",textContent:"Alle eigenen Listen löschen",onclick:async()=>{if(await ask("Alle eigenen Listen löschen?")){Store.lsSet("-hlsets",{});hlDraw()}}}));
+      const n=nm.value.trim();if(!n||items.length<5)return ask("Name und mindestens 5 Zeilen im Format „Name; Zahl“ nötig.",{alert:1});if(HL_BUILTIN[n])return ask("Dieser Name ist schon vergeben.",{alert:1});
+      const o=Store.lsGet("-hlsets",{});o[n]={unit:un.value.trim(),items};Store.lsSet("-hlsets",o);toast("Liste gespeichert");hlSetupUI.sel=[...(hlSetupUI.sel||[]),n];hlDraw()}}));
+  const mine=Object.keys(Store.lsGet("-hlsets",{}));if(mine.length)d.append(h("p",{className:"wtxt",textContent:"Eigene Listen: "+mine.join(", ")}),h("button",{className:"danger",textContent:"Alle eigenen Listen löschen",onclick:async()=>{if(await ask("Alle eigenen Listen löschen?")){Store.lsSet("-hlsets",{});hlSetupUI.sel=null;hlDraw()}}}));
   b.append(d)}
-const hlCard=(t,n,v,u,hide)=>{const c=h("div",{className:"hlcard"},h("small",{textContent:t}),h("b",{textContent:n}),h("span",{textContent:hide?"?":hlFmt(v,u)}));return c};
-function hlSoloUI(b){const u=HLSETS()[HL.set].unit,P=HL.pl[HL.turn];
-  if(HL.phase==="end"){const r=[...HL.pl].sort((a,c)=>c.streak-a.streak),top=r[0].streak;sfx("fan");
-    b.append(h("div",{className:"panel"},h("h2",{textContent:"🏆 Ergebnis"}),h("p",{className:"wtxt",textContent:r.map((p,i)=>(i+1)+". "+p.n+" – Serie "+p.streak+(p.streak===top&&top>0?" 👑":"")).join("\n")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"🔁 Nochmal",onclick:()=>{HL=null;hlDraw()}}),h("button",{textContent:"🏠 Menü",onclick:hlMenu}))));return}
-  const a=HL.seq[HL.i],nx=HL.seq[HL.i+1],rev=HL.phase==="rev";
-  b.append(h("p",{className:"hint",textContent:"Am Zug: "+P.n+" · Serie: "+P.streak+(HL.pl.length>1?" · "+HL.pl.map(p=>p.n+": "+p.streak+(p.done?" ✔":"")).join(" | "):"")}));
-  b.append(h("div",{className:"hlrow"},hlCard("Aktuell",a.n,a.v,u),h("div",{className:"hlvs",textContent:"vs"}),hlCard("Nächste Karte",nx.n,nx.v,u,!rev)));
-  if(!rev){b.append(h("div",{className:"picks"},h("button",{className:"good",textContent:"⬆ Höher",onclick:()=>hlSolo("h")}),h("button",{className:"danger",textContent:"⬇ Niedriger",onclick:()=>hlSolo("l")})))}
-  else{const ok=HL.res;b.append(h("div",{className:"panel"},h("h2",{textContent:ok?"✅ Richtig!":"❌ Leider falsch"}),h("p",{className:"wtxt",textContent:ok?"Serie: "+P.streak:P.n+" beendet die Serie bei "+P.streak+"."}),h("button",{textContent:"Weiter",onclick:hlSoloNext})));sfx(ok?"ok":"bad")}}
-function hlSolo(g){const a=HL.seq[HL.i],nx=HL.seq[HL.i+1],P=HL.pl[HL.turn];HL.res=hlOk(g,a,nx);if(HL.res)P.streak++;HL.phase="rev";hlDraw()}
-function hlSoloNext(){const P=HL.pl[HL.turn];HL.phase="q";
-  if(HL.res&&HL.i+2<HL.seq.length){HL.i++;return hlDraw()}
-  P.done=true;const nx=HL.pl.findIndex(p=>!p.done);if(nx<0){HL.phase="end";return hlDraw()}HL.turn=nx;HL.seq=hlSeq(HL.set);HL.i=0;hlDraw()}
-/* ---- Online-Lobby ---- */
-const hlAlive=()=>HL.pl.filter(p=>p.alive);
-function hlStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(!uids.length)return ask("Es sind noch keine Spieler in der Lobby.",{alert:1});
-  const set=HLSETS()[L.settings.hset]?L.settings.hset:Object.keys(HLSETS())[0];
-  HL={mode:"room",code:c,set,unit:HLSETS()[set].unit,pl:uids.map(u=>({uid:u,n:L.members[u].n,av:L.members[u].av,alive:true,streak:0})),seq:hlSeq(set),i:0,rid:0,phase:"q",ans:{},eid:"h"+Date.now()};
-  uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});setStatus(c,"running");go("hl");hlAsk()}
-function hlPlayers(){return HL.pl.map(p=>({n:p.n,streak:p.streak,alive:p.alive}))}
-function hlAsk(){HL.rid++;HL.phase="q";HL.ans={};const a=HL.seq[HL.i],nx=HL.seq[HL.i+1];
-  HL.pl.forEach(p=>ibSet(p.uid,{hl:{ph:p.alive?"q":"out",rid:HL.rid,a:{n:a.n,v:a.v},b:{n:nx.n},unit:HL.unit,streak:p.streak,alive:p.alive,round:HL.rid,players:hlPlayers()}}));hlDraw()}
-function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="q"||d.rid!==HL.rid||(d.g!=="h"&&d.g!=="l"))return;const p=HL.pl.find(x=>x.uid===uid);if(!p||!p.alive)return;HL.ans[uid]=d.g;
-  if(hlAlive().every(x=>HL.ans[x.uid]))hlReveal();else hlDraw()}
-function hlDrop(u){if(!HL||HL.mode!=="room")return;const p=HL.pl.find(x=>x.uid===u);if(p){p.alive=false;delete HL.ans[u];if(HL.phase==="q"&&hlAlive().length&&hlAlive().every(x=>HL.ans[x.uid]))hlReveal();else hlDraw()}}
-function hlReveal(){if(HL.phase!=="q")return;HL.phase="rev";const a=HL.seq[HL.i],nx=HL.seq[HL.i+1],res={};
-  hlAlive().forEach(p=>{const ok=HL.ans[p.uid]?hlOk(HL.ans[p.uid],a,nx):false;res[p.uid]=ok;if(ok)p.streak++;else p.alive=false});
-  HL.res=res;HL.pl.forEach(p=>ibSet(p.uid,{hl:{ph:"rev",rid:HL.rid,a:{n:a.n,v:a.v},b:{n:nx.n,v:nx.v},unit:HL.unit,ok:res[p.uid],answered:!!HL.ans[p.uid],streak:p.streak,alive:p.alive,players:hlPlayers()}}));
-  hlDraw()}
-function hlNext(){const left=hlAlive().length,multi=HL.pl.length>1,last=HL.i+2>=HL.seq.length;
-  if(left===0||(multi&&left<=1)||last){return hlEnd(last&&left>0?"cards":"")}HL.i++;hlAsk()}
-function hlEnd(why){HL.phase="end";const r=[...HL.pl].sort((a,b)=>b.streak-a.streak||(b.alive-a.alive)),top=Math.max(...HL.pl.map(p=>p.streak)),al=hlAlive();
-  const winners=al.length===1&&HL.pl.length>1?[al[0]]:HL.pl.filter(p=>p.streak===top&&top>0);HL.winners=winners;HL.rank=r;
-  const rk=r.map((p,i)=>(i+1)+". "+p.n+" – Serie "+p.streak);
-  HL.pl.forEach(p=>{const win=winners.includes(p),ach=p.streak>=10?["orakel"]:[];ibSet(p.uid,{hl:{ph:"end",ranking:rk,win,streak:p.streak,me:{id:HL.eid,game:"hl",win,pts:p.streak,info:"Serie "+p.streak+" · "+HL.set,ach}}})});
-  setStatus(HL.code,"open");hlDraw()}
-function hlHostUI(b){const a=HL.seq[HL.i],nx=HL.seq[HL.i+1];
-  if(HL.phase==="end"){b.append(h("div",{className:"panel"},h("h2",{textContent:"🏆 "+(HL.winners.length?HL.winners.map(p=>p.n).join(" & ")+" gewinnt!":"Kein Sieger")}),h("p",{className:"wtxt",textContent:HL.rank.map((p,i)=>(i+1)+". "+p.n+" – Serie "+p.streak).join("\n")}),
-    h("div",{className:"picks"},h("button",{className:"good",textContent:"🔁 Neue Runde",onclick:()=>hlStart(HL.code)}),h("button",{textContent:"Zur Lobby",onclick:()=>{const c=HL.code;HL=null;admOpen(c)}}))));return}
-  const rev=HL.phase==="rev";b.append(h("p",{className:"hint",textContent:"Runde "+HL.rid+" · "+HL.set}));
-  b.append(h("div",{className:"hlrow"},hlCard("Aktuell",a.n,a.v,HL.unit),h("div",{className:"hlvs",textContent:"vs"}),hlCard("Nächste Karte",nx.n,nx.v,HL.unit,!rev)));
-  b.append(h("div",{className:"panel",style:"margin-top:14px"},h("h2",{textContent:"Spieler"}),h("p",{className:"wtxt",textContent:HL.pl.map(p=>(p.alive?(rev?(HL.res[p.uid]?"✅":"❌"):(HL.ans[p.uid]?"✔":"⏳")):"💀")+" "+p.av+" "+p.n+" – Serie "+p.streak+(rev&&HL.ans[p.uid]?" (tippte "+(HL.ans[p.uid]==="h"?"höher":"niedriger")+")":"")+(OFF.has(p.uid)?" 📴":"")).join("\n")}),
-    h("div",{className:"picks"},rev?h("button",{className:"good",textContent:"Nächste Runde",onclick:hlNext}):h("button",{textContent:"Jetzt auswerten (Fehlende = falsch)",onclick:hlReveal}),h("button",{className:"danger",textContent:"Spiel beenden",onclick:()=>hlEnd("")}))))}
 /* ---- Spieleransicht ---- */
 function plHL(b){const x=IBV&&IBV.hl;if(!x)return;const c=h("div",{className:"panel",style:"margin-top:16px"});
+  c.append(h("h2",{textContent:"Zahlenstrahl "+x.strahl.i+"/"+x.strahl.of+" · "+x.strahl.set}),h("p",{className:"wtxt",textContent:"Punkte für diesen Strahl: "+x.strahl.pts}),
+    h("div",{className:"zteams"},...x.teams.map(t=>h("div",{className:"zt"+(t.n===x.turn&&x.ph==="place"?" on":"")+(t.alive?"":" dead"),textContent:t.n+"\n"+hearts(t.lives)+"\n"+t.score+" P"}))));
   if(x.ph==="end"){c.append(h("h2",{textContent:x.win?"🏆 Du hast gewonnen!":"Spiel beendet"}),h("p",{className:"wtxt",textContent:(x.ranking||[]).join("\n")}))}
-  else{c.append(h("h2",{textContent:"Runde "+(x.round||"")+" · Serie "+(x.streak||0)}));
-    if(x.ph==="out")c.append(h("p",{className:"wtxt",textContent:"💀 Du bist ausgeschieden. Schau zu, bis das Spiel endet."}));
-    c.append(h("div",{className:"hlrow"},hlCard("Aktuell",x.a.n,x.a.v,x.unit),h("div",{className:"hlvs",textContent:"vs"}),hlCard("Nächste Karte",x.b.n,x.b.v,x.unit,x.ph!=="rev")));
-    if(x.ph==="q"){const done=PM.hl===x.rid;c.append(h("div",{className:"picks"},h("button",{className:"good",disabled:done,textContent:"⬆ Höher",onclick:()=>{PM.hl=x.rid;plAct({k:"hl",rid:x.rid,g:"h"});plDraw()}}),h("button",{className:"danger",disabled:done,textContent:"⬇ Niedriger",onclick:()=>{PM.hl=x.rid;plAct({k:"hl",rid:x.rid,g:"l"});plDraw()}})),done?h("p",{className:"wtxt",textContent:"✔ Antwort gesendet – warte auf die anderen …"}):"")}
-    else if(x.ph==="rev"){c.append(h("p",{className:"wtxt",textContent:x.alive===false&&!x.ok?(x.answered?"❌ Leider falsch.":"❌ Keine Antwort."):x.ok?"✅ Richtig!":"Runde vorbei."}))}}
-  if(x.players&&x.ph!=="end")c.append(h("p",{className:"wtxt",textContent:x.players.map(p=>(p.alive?"🟢 ":"💀 ")+p.n+" ("+p.streak+")").join("\n")}));b.append(c)}
+  else{if(x.ph==="rev"&&PM.hlsfx!==x.rid){PM.hlsfx=x.rid;sfx(x.last&&x.last.ok?"ok":"bad")}
+    if(x.ph==="place"&&x.card)c.append(h("div",{className:"hlcard big"},h("small",{textContent:x.myTurn?"Du bist dran!":x.turn+" sortiert ein"}),h("b",{textContent:x.card.n}),h("span",{textContent:"? "+(x.strahl.unit||"")})));
+    const can=x.ph==="place"&&x.myTurn&&PM.hlp!==x.rid;
+    c.append(zsAxis(x.axis,x.strahl.unit,can?i=>{PM.hlp=x.rid;plAct({k:"hl",rid:x.rid,slot:i});plDraw()}:null));
+    if(x.ph==="place")c.append(h("p",{className:"wtxt",textContent:!x.me.alive?"💀 Du bist in diesem Zahlenstrahl ausgeschieden.":x.myTurn?(can?"Tippe auf ▾ an die richtige Stelle.":"✔ Gesendet …"):"Warte auf "+x.turn+" …"}));
+    if(x.ph==="rev"&&x.last)c.append(h("p",{className:"wtxt",textContent:(x.last.ok?"✅ ":"❌ ")+x.last.by+(x.last.ok?" lag richtig.":" lag falsch und verliert ein Leben.")+"\n„"+x.last.card.n+"“ ("+hlFmt(x.last.card.v,x.strahl.unit)+") gehört zwischen "+(x.last.left||"–")+" und "+(x.last.right||"–")+"."}));
+    if(x.ph==="sEnd"&&x.sres)c.append(h("p",{className:"wtxt",textContent:(x.sres.win.length?"🏅 "+x.sres.win.join(" & ")+" bekommt "+x.sres.pts+" Punkte.":"Niemand bekommt Punkte.")+"\nGleich geht es weiter …"}))}
+  b.append(c)}

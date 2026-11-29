@@ -298,7 +298,7 @@ const mkCode=()=>{let c="";for(let i=0;i<6;i++)c+=CODEA[Math.floor(Math.random()
 const inviteLink=c=>location.href.split("#")[0]+"#j-"+c,shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const normCode=s=>{s=String(s||"");const m=/#?j-([A-Za-z0-9]{4,8})/i.exec(s);return(m?m[1]:s).replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,8)};
 let PRE=(m=>m?{code:m[1].toUpperCase()}:null)(/^#j-([A-Za-z0-9]{4,8})$/.exec(location.hash));
-const ACH=[["first","Erster Treffer","Eine Jeopardy-Frage richtig beantwortet."],["god","Quiz-Gott","Ein Jeopardy-Spiel mit 2000+ Punkten gewonnen."],["finale","Finale-Held","Eine Finalfrage richtig beantwortet."],["orakel","Orakel","10 richtige Antworten in Folge bei Higher or Lower."],["wolf","Rudelführer","Als Werwolf gewonnen."],["hero","Dorfheld","Als Dorfbewohner oder Sonderrolle gewonnen."],["depp","Dorfdepp","In der ersten Nacht gestorben."],["streak","Siegesserie","3 Werwolf-Siege in Folge."],["vet","Stammgast","10 Spiele gespielt."]];
+const ACH=[["first","Erster Treffer","Eine Jeopardy-Frage richtig beantwortet."],["god","Quiz-Gott","Ein Jeopardy-Spiel mit 2000+ Punkten gewonnen."],["finale","Finale-Held","Eine Finalfrage richtig beantwortet."],["orakel","Orakel","10 Karten richtig einsortiert (Higher or Lower, Zahlenstrahl)."],["wolf","Rudelführer","Als Werwolf gewonnen."],["hero","Dorfheld","Als Dorfbewohner oder Sonderrolle gewonnen."],["depp","Dorfdepp","In der ersten Nacht gestorben."],["streak","Siegesserie","3 Werwolf-Siege in Folge."],["vet","Stammgast","10 Spiele gespielt."]];
 const cp=t=>{try{navigator.clipboard.writeText(t).then(()=>toast("Kopiert"),()=>ask(t,{alert:1}))}catch(e){ask(t,{alert:1})}};
 const netErr=e=>e&&e.type==="no-peerjs"?"Die Verbindungs-Bibliothek konnte nicht geladen werden.":"Der Vermittler (PeerJS-Cloud) ist nicht erreichbar"+(e&&e.type?" ("+e.type+")":"")+".";
 /* ---- lokales Profil (Gast-ID, Name, Avatar) und Statistik ---- */
@@ -396,7 +396,7 @@ async function admCreate(g,max){let code=null,H=null,offline=false;
     if(!await ask(netErr(e)+"\nDu kannst die Lobby trotzdem nur mit manueller Verbindung (Copy-Paste) erstellen. Fortfahren?"))return;
     code=c;offline=true;H=await Net.host(c,hostCb(c),{offline:true});break}}
   if(!H)return ask("Es konnte kein freier Code reserviert werden. Bitte versuche es nochmal.",{alert:1});
-  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="hl"?{hset:Object.keys(HLSETS())[0]}:g==="ww"?{disc:0,cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}}:{set:curName,teams:0}};admOpen(code)}
+  HOSTS[code]=H;LOBS[code]={game:g,max,status:"open",members:{},banned:[],created:Date.now(),offline,settings:g==="hl"?{hsets:Object.keys(HLSETS()).slice(0,3),hbase:100}:g==="ww"?{disc:0,cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}}:{set:curName,teams:0}};admOpen(code)}
 function qrEl(link){const w=h("div",{className:"qr"});try{const q=qrcode(0,"M");q.addData(link);q.make();w.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});w.setAttribute("role","img");w.setAttribute("aria-label","QR-Code zum Einladungslink")}catch(e){w.hidden=true}return w}
 const LAST={},BROK={};
 function admLobby(b,c,L){const run=L.status==="running",mem=Object.entries(L.members||{}),link=inviteLink(c);
@@ -448,7 +448,7 @@ function drawHub(){const b=$("hubBody");b.innerHTML="";
   old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?" Die Werwolf-Runde muss neu gestartet werden.":"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];Store.lsSet("-hostsave",o);drawHub()}})))));
   b.append(h("div",{className:"hubg"},
     h("button",{className:"gcard",onclick:()=>go("jeo")},"🎯 Jeopardy (ein Gerät)",h("small",{textContent:"Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm."})),
-    h("button",{className:"gcard",onclick:()=>{HL=null;go("hl")}},"📈 Higher or Lower (ein Gerät)",h("small",{textContent:"Höher oder niedriger? Reihum auf einem Gerät, mit eigenen Listen."})),
+    h("button",{className:"gcard",onclick:()=>{HL=null;go("hl")}},"📈 Higher or Lower (ein Gerät)",h("small",{textContent:"Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl."})),
     h("button",{className:"gcard",onclick:()=>admOpen(null)},"🛠 Spiel leiten",h("small",{textContent:"Online-Lobby erstellen (Jeopardy, Werwolf oder Higher or Lower), Freunde einladen. Du bist Spielleiter und siehst alles."})),
     h("button",{className:"gcard",onclick:()=>go("pl")},"🎮 Mitspielen",h("small",{textContent:"Einer Lobby mit Einladungscode oder Link beitreten, Rolle und Aktionen auf deinem Gerät."})),
     h("button",{className:"gcard",onclick:()=>{go("jeo");view("editor")}},"✏️ Fragensets",h("small",{textContent:"Kategorien, Fragen, Bilder und Audio bearbeiten."}))));
@@ -459,7 +459,7 @@ const plSend=o=>NETC?NETC.send(o):false;
 const plAct=o=>plSend(Object.assign({t:"act"},o));
 function plMsg(d){if(!d||d.t!=="state"||!d.s||typeof d.s!=="object")return;IBV=d.s;if(IBV.stat&&IBV.stat.until)IBV.stat.until=Date.now()+IBV.stat.until*1000;
   if(!IBV.lob&&IBV.msg){PM.jm=IBV.msg;const keep=IBV.msg;leaveNet(true);PM.jm=keep}
-  if(IBV&&IBV.end&&IBV.end.me)recordLocal(IBV.end.me);if(IBV&&IBV.jeo&&IBV.jeo.ph==="end"&&IBV.jeo.me)recordLocal(IBV.jeo.me);if(IBV&&IBV.hl&&IBV.hl.ph==="end"&&IBV.hl.me)recordLocal(IBV.hl.me);
+  if(IBV&&IBV.end&&IBV.end.me)recordLocal(IBV.end.me);if(IBV&&IBV.jeo&&IBV.jeo.ph==="end"&&IBV.jeo.me)recordLocal(IBV.jeo.me);if(IBV&&IBV.hl&&IBV.hl.ph==="end"&&IBV.hl.me2)recordLocal(IBV.hl.me2);
   if(IBV&&IBV.log&&IBV.log.length&&IBV.log[0]!==plMsg.l){plMsg.l=IBV.log[0]}
   plDraw()}
 function plJoin(code){code=normCode(code);if(!/^[A-Z0-9]{4,8}$/.test(code)){PM.jm="Bitte einen gültigen Code eingeben.";return plDraw()}

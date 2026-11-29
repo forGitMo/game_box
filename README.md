@@ -21,9 +21,11 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
 
-## Higher or Lower
+## Higher or Lower (Zahlenstrahl)
 
-Zwei Karten mit Zahlenwerten (Einwohner, Berghöhen, Länderflächen, Flussläufe, Tiertempo, ca.-Werte). Ist der Wert der nächsten Karte höher oder niedriger? **Ein Gerät:** reihum, jeder spielt eine Serie bis zum ersten Fehler, die längste Serie gewinnt. **Online-Lobby:** alle antworten gleichzeitig auf dem eigenen Handy, wer falsch liegt, scheidet aus; der Letzte (oder die längste Serie) gewinnt. Eigene Listen (Name; Zahl pro Zeile) lassen sich in der Setup-Ansicht anlegen. Die Werte sind gerundete Näherungen aus dem Gedächtnis des Entwicklers und nicht extern geprüft.
+Pro Kategorie gibt es einen **Zahlenstrahl** (x-Achse, links niedrig, rechts hoch). Zu Beginn liegt eine Karte mit Wert (der Wert nahe dem Median) als Anker auf der Achse. Reihum bekommt jedes Team eine neue Karte (nur Name, Wert verdeckt) und muss sie an die richtige Stelle zwischen den bekannten Karten einsortieren. **Falsch = 1 von 3 Leben weg**, danach wird die Karte an ihrer wahren Position gezeigt. Der Strahl endet, wenn nur noch ein Team übrig ist (bei einem einzelnen Team: wenn es keine Leben mehr hat) oder der Kartenstapel leer ist. Wer zuletzt steht bzw. die meisten Leben hat (Gleichstand: mehr richtige Karten, sonst teilen sich die Teams die Punkte), bekommt die Punkte des Strahls: **Basispunkte × Nummer des Strahls** (1. Strahl 100, 2. Strahl 200 …). Danach folgt der nächste Strahl mit der nächsten Kategorie und wieder 3 Leben für alle. Einzelnes Team: Punkte anteilig nach übrigen Leben.
+
+**Ein Gerät:** Teams in der Setup-Ansicht eintragen. **Online-Lobby:** jeder Spieler ist ein eigenes Team und tippt auf seinem Handy auf ▾ an die richtige Stelle; der Wert der verdeckten Karte wird nie vorab gesendet. Verlässt jemand das Spiel, verliert er alle Leben. Eigene Listen (Name; Zahl pro Zeile, mind. 5 Zeilen) lassen sich in der Setup-Ansicht anlegen. Die eingebauten Werte sind gerundete Näherungen aus dem Gedächtnis des Entwicklers und nicht extern geprüft.
 
 ## Punkte-Regel
 

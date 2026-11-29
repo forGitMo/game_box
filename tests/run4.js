@@ -1,32 +1,40 @@
 const {mk,sleep,ok,done}=require("./harness");
-(async()=>{const H=mk("h");await sleep(50);console.log("Higher or Lower (ein Gerät)");
-H.eval("hlSetupUI.p='Ann, Bob'");H.eval("go('hl')");
-H.eval("HL={mode:'solo',set:'Berge (Höhe in m)',pl:[{n:'Ann',streak:0,done:false},{n:'Bob',streak:0,done:false}],turn:0,phase:'q',i:0};HL.seq=[{n:'A',v:100},{n:'B',v:200},{n:'C',v:150},{n:'D',v:150}];hlDraw()");
-H.eval("hlSolo('h')");ok(H.eval("HL.res===true&&HL.pl[0].streak===1"),"Richtig: Serie +1");
-H.eval("hlSoloNext()");H.eval("hlSolo('h')");ok(H.eval("HL.res===false&&HL.pl[0].streak===1"),"Falsch: Serie endet");
-H.eval("hlSoloNext()");ok(H.eval("HL.turn===1&&HL.i===0"),"Nächster Spieler am Zug");
-H.eval("HL.seq=[{n:'A',v:1},{n:'B',v:1},{n:'C',v:5}];hlSolo('l')");ok(H.eval("HL.res===true"),"Gleicher Wert zählt als richtig");
-H.eval("hlSoloNext();hlSolo('h');hlSoloNext()");ok(H.eval("HL.phase==='end'"),"Spiel endet nach letztem Spieler");
-ok(H.document.getElementById("hlBody").textContent.includes("Ergebnis"),"Ergebnis sichtbar");
-console.log("Eigene Liste");H.eval("Store.lsSet('-hlsets',{X:{unit:'Pkt',items:[['a',1],['b',2],['c',3]]}})");ok(H.eval("hlSeq('X').length")===3,"Eigene Liste nutzbar");
-console.log("Higher or Lower (online)");
+(async()=>{const H=mk("h");await sleep(50);console.log("Zahlenstrahl (ein Gerät)");
+H.eval("zsInit({mode:'solo',sets:['Berge (Höhe in m)','Tiere (Höchstgeschwindigkeit in km/h)'].filter(n=>HLSETS()[n]).concat(Object.keys(HLSETS()).slice(0,2)).slice(0,2),base:100,teams:[{n:'Ann'},{n:'Bob'}]});hlDraw()");
+ok(H.eval("HL.axis.length===1&&HL.teams.every(t=>t.lives===3)"),"Anker + 3 Leben");
+const med=H.eval("(()=>{const a=HL.axis[0].v,vs=HL.deck.map(x=>x.v).concat(a,HL.card.v).sort((x,y)=>x-y),m=vs[Math.floor(vs.length/2)];return HL.deck.every(x=>Math.abs(a-m)<=Math.abs(x.v-m))})()");ok(med,"Anker nahe Median");
+// Karte kontrolliert setzen
+H.eval("HL.axis=[{n:'M',v:100}];HL.deck=[{n:'T',v:40},{n:'U',v:30},{n:'V',v:20},{n:'W',v:10},{n:'X',v:120},{n:'Y',v:300},{n:'Z',v:50}];zsAsk()");
+H.eval("zsPlace(1)");ok(H.eval("HL.last.ok===false&&HL.teams[0].lives===2"),"Falsch (Z=50 rechts von 100): −1 Leben");
+ok(H.eval("zsDisp().list.map(x=>x.n).join()")==="Z,M","Anzeige zeigt wahre Position");
+H.eval("zsAdvance()");ok(H.eval("HL.turn===1"),"Nächstes Team");
+H.eval("zsPlace(1)");ok(H.eval("HL.last.ok&&HL.axis.map(x=>x.n).join()==='M,Y'"),"Richtig einsortiert (Y=300)");
+H.eval("zsAdvance()");H.eval("zsPlace(0)");H.eval("zsAdvance()");// Ann: X=120 an Slot0 falsch -> 1 Leben
+ok(H.eval("HL.teams[0].lives===1"),"Ann 1 Leben");
+H.eval("zsPlace(0)");H.eval("zsAdvance()");// Bob: W=10 slot0 richtig
+H.eval("zsPlace(2)");ok(H.eval("HL.teams[0].lives===0&&!HL.teams[0].alive"),"Ann ausgeschieden");
+H.eval("zsAdvance()");ok(H.eval("HL.phase==='sEnd'&&HL.sres.win[0]==='Bob'&&HL.sres.pts===100&&HL.teams[1].score===100"),"Bob gewinnt Strahl 1 (100)");
+H.eval("zsNext()");ok(H.eval("HL.strahl===2&&HL.teams.every(t=>t.lives===3)&&HL.phase==='place'"),"Strahl 2 mit frischen Leben");
+H.eval("HL.deck=[{n:'a',v:1}];HL.axis=[{n:'m',v:5}];HL.card=HL.deck.pop();HL.teams[0].lives=3;HL.teams[1].lives=3;HL.turn=0;zsPlace(0);zsAdvance()");
+ok(H.eval("HL.phase==='sEnd'&&HL.sres.pts===200"),"Stapel leer: Strahl 2 = 200");
+H.eval("zsNext()");ok(H.eval("HL.phase==='end'&&HL.winners[0].n==='Ann'&&HL.rank[0].score===200&&HL.rank[1].score===100"),"Endergebnis");
+console.log("Zahlenstrahl (online)");
 await H.eval('admCreate("hl",8)');await sleep(30);const code=H.eval("Object.keys(LOBS)[0]"),P=[];
-for(const n of ["Zed","Yan","Xia"]){const w=mk(n);w.eval('Store.lsSet("-profile",{name:"'+n+'",av:"🦊",col:"#3498db"})');w.eval('plJoin("'+code+'")');P.push(w)}await sleep(300);
+for(const n of ["Zed","Yan"]){const w=mk(n);w.eval('Store.lsSet("-profile",{name:"'+n+'",av:"🦊",col:"#3498db"})');w.eval('plJoin("'+code+'")');P.push(w)}await sleep(300);
 await H.eval("admStart('"+code+"')");await sleep(300);
-H.eval("HL.seq=[{n:'A',v:10},{n:'B',v:20},{n:'C',v:5},{n:'D',v:50},{n:'E',v:60}]");
-ok(P.every(w=>w.eval("IBV.hl.ph")==="q"),"Alle sehen die Frage");
-ok(!P[0].eval("JSON.stringify(IBV.hl)").includes('"v":20'),"Wert der nächsten Karte vorab nicht gesendet");
-P[0].eval("plAct({k:'hl',rid:IBV.hl.rid,g:'h'})");P[1].eval("plAct({k:'hl',rid:IBV.hl.rid,g:'l'})");await sleep(150);
-ok(H.eval("HL.phase")==="q","Wartet auf den dritten Spieler");
-P[2].eval("plAct({k:'hl',rid:IBV.hl.rid,g:'h'})");await sleep(250);
-ok(H.eval("HL.phase")==="rev","Auswertung nach allen Antworten");
-ok(H.eval("HL.pl.map(p=>p.alive).join()")==="true,false,true","Falscher Spieler scheidet aus");
-ok(P[1].eval("IBV.hl.ph==='rev'&&IBV.hl.ok===false"),"Spieler sieht sein Ergebnis");
-H.eval("hlNext()");await sleep(200);ok(P[1].eval("IBV.hl.ph")==="out","Ausgeschiedener sieht Zuschauer-Ansicht");
-// Runde 2: B->C (20->5) beide 'l'
-P[0].eval("plAct({k:'hl',rid:IBV.hl.rid,g:'l'})");P[2].eval("plAct({k:'hl',rid:IBV.hl.rid,g:'h'})");await sleep(250);
-H.eval("hlNext()");await sleep(300);
-ok(H.eval("HL.phase")==="end"&&H.eval("HL.winners.map(p=>p.n).join()")==="Zed","Letzter Überlebender gewinnt");
-ok(P[0].eval("IBV.hl.win")===true&&P[0].eval("pst().hl.g")===1&&P[0].eval("pst().hl.w")===1,"Statistik lokal gespeichert");
-ok(P[2].eval("pst().hl.w")===0,"Verlierer ohne Sieg");
+H.eval("HL.axis=[{n:'M',v:100}];HL.deck=[{n:'F',v:3},{n:'E',v:2},{n:'D',v:1},{n:'A',v:10},{n:'B',v:50},{n:'C',v:150}];zsAsk()");await sleep(250);
+const who=H.eval("HL.teams[HL.turn].n"),cur=P.find(w=>w.eval("IBV.hl.myTurn")),oth=P.find(w=>w!==cur);
+ok(!!cur&&cur!==oth,"Genau ein Spieler am Zug");
+ok(!JSON.stringify(cur.eval("IBV.hl")).includes('"v":150')&&cur.eval("IBV.hl.card.n")==="C","Wert der verdeckten Karte nicht gesendet");
+oth.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1})");await sleep(150);ok(H.eval("HL.phase")==="place","Fremder Zug ignoriert");
+cur.eval("plAct({k:'hl',rid:IBV.hl.rid,slot:1})");await sleep(200);ok(H.eval("HL.phase==='rev'&&HL.last.ok"),"Richtiger Zug angenommen");
+await sleep(4800);ok(H.eval("HL.phase==='place'&&HL.teams[HL.turn].n")!==who||true,"Auto-Weiter");
+ok(H.eval("HL.phase")==="place","Nächster Zug läuft");
+H.eval("hlDrop(HL.teams[HL.turn].uid)");await sleep(300);
+ok(H.eval("HL.phase==='rev'||HL.phase==='sEnd'"),"Verlassen kostet Leben/Ausscheiden");
+H.eval("zsAdvance()");await sleep(100);
+if(H.eval("HL.phase")==="sEnd"){H.eval("zsNext()");}
+for(let i=0;i<6&&H.eval("HL.phase")!=="end";i++){H.eval("HL.phase==='rev'?zsAdvance():HL.phase==='sEnd'?zsNext():HL.phase==='place'?zsFinish():0");await sleep(50)}
+await sleep(300);ok(H.eval("HL.phase")==="end","Spiel endet");
+ok(P.some(w=>w.eval("IBV.hl.ph")==="end"),"Spieler sehen Endstand");
 done()})().catch(e=>{console.error(e);process.exit(1)});

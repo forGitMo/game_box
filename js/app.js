@@ -66,20 +66,20 @@ function drawTeams(){
   });
 }
 function drawAward(){
-  const a=$("award");a.innerHTML="";const v=cfg.step*(cur.r+1);
+  const a=$("award");a.innerHTML="";const v=cfg.step*(cur.r+1),rls=[];
   teams.forEach(tm=>{
-    const w=cur.fin?h("input",{type:"number",min:0,value:0}):null,V=()=>w?Math.max(0,parseInt(w.value,10)||0):v;
+    const w=cur.fin?h("input",{type:"number",min:0,value:0}):null,half=Math.round(v/2),steal=()=>!w&&cur.wrong&&[...cur.wrong].some(t=>t!==tm),V=()=>w?Math.max(0,parseInt(w.value,10)||0):(steal()?half:v),Vm=()=>w?V():half;
     if(w)w.setAttribute("aria-label","Einsatz "+tm.name);
-    const p=h("button",{className:"plus",textContent:w?"✓":"+"+v});p.setAttribute("aria-label",tm.name+" richtig");
-    const m=h("button",{className:"minus",textContent:w?"✗":"−"+v});m.setAttribute("aria-label",tm.name+" falsch");
+    const p=h("button",{className:"plus",textContent:w?"✓":"+"+V()});rls.push(()=>{if(!w){p.textContent="+"+V();p.title=steal()?"Klauen: halbe Punkte":""}});p.setAttribute("aria-label",tm.name+" richtig");
+    const m=h("button",{className:"minus",textContent:w?"✗":"−"+half});m.title=w?"":"Falsche Antwort: halbe Punkte Abzug";m.setAttribute("aria-label",tm.name+" falsch");
     p.onclick=()=>{tm.score+=V();sfx("ok");active=teams.indexOf(tm);jScored(tm,cur.fin);if(cur.fin)confetti(1800);drawTeams();$("dlg").close()};
-    m.onclick=()=>{tm.score-=V();sfx("bad");const dp=$("dlg").firstElementChild;dp.classList.remove("shake");void dp.offsetWidth;dp.classList.add("shake");drawTeams();m.disabled=true};
+    m.onclick=()=>{tm.score-=Vm();if(!w){cur.wrong.add(tm);rls.forEach(f=>f())}sfx("bad");const dp=$("dlg").firstElementChild;dp.classList.remove("shake");void dp.offsetWidth;dp.classList.add("shake");drawTeams();m.disabled=true};
     a.append(h("div",{},h("span",{textContent:tm.name||"Team"}),...(w?[w]:[]),p,m));
   });
   const rs=!cur.fin&&JL&&JL.cur&&JL.cur.T&&JL.cur.T.k?jRes():null;if(rs&&rs.win.size){const win=[...rs.win];a.append(h("button",{className:"good",textContent:"🤖 Auto-Wertung: "+win.map(i=>teams[i].name).join(", ")+" (+"+v+")",onclick:()=>{win.forEach(i=>{teams[i].score+=v;jScored(teams[i],false)});sfx("ok");drawTeams();$("dlg").close()}}))}
 }
 async function openClue(c,r){
-  cur={c,r};
+  cur={c,r,wrong:new Set()};
   const [q,a,img0,au]=cfg.cats[c].q[r];const img=await imgRef(img0),T=qtype(cfg.cats[c].q[r]);curT=T;
   $("dlgMeta").textContent=cfg.cats[c].n;$("dlgVal").textContent=cfg.step*(r+1)+" Punkte";
   $("dlgQ").textContent=q;showOpts(T,false);const im=$("dlgImg");im.hidden=!img;if(img)im.src=img;curAud=au||"";$("audRow").hidden=!curAud;$("aMsg").textContent="";if(curAud)playAudio(curAud);jOpen(cfg.cats[c].n,cfg.step*(r+1),q,a,img,au,false,T);$("dlgA").textContent=a||"(keine Antwort eingetragen)";

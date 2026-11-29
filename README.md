@@ -21,6 +21,10 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
 
+## Punkte-Regel
+
+Falsche Antwort: **halber Abzug** (z. B. −50 bei 100). Klauen: Antwortet ein anderes Team richtig, nachdem ein Team falsch lag, gibt es **halbe Punkte** (+50). Beim Finale gelten weiter die eingetragenen Einsätze.
+
 ## So spielt man online
 
 - **Spielleiter**: Hub → *Spiel leiten* → Lobby (Jeopardy oder Werwolf) erstellen → Code oder Einladungslink verschicken → Einstellungen → *Spiel starten*. **Die Seite muss während des Spiels offen bleiben.** Der Spielleiter-Browser ist der Host und die einzige Autorität.

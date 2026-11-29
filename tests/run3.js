@@ -1,0 +1,11 @@
+const {mk,sleep,ok,done}=require("./harness");
+(async()=>{const H=mk("h");await sleep(50);console.log("Punkte: halber Abzug / Klauen");
+H.eval("teams=[{name:'A',score:0},{name:'B',score:0},{name:'C',score:0}];drawTeams()");
+await H.eval("openClue(0,1)");H.eval("document.getElementById('show').click()");
+const btn=(i,c)=>H.eval("document.getElementById('award').children["+i+"].querySelector('."+c+"')");
+ok(btn(1,"plus").textContent==="+200"&&btn(0,"minus").textContent==="−100","Vor dem Fehler: +200 / −100");
+btn(0,"minus").click();ok(H.eval("teams[0].score")===-100,"Falsche Antwort: halber Abzug (−100 bei 200)");
+ok(btn(1,"plus").textContent==="+100","Klauen zeigt halbe Punkte");
+btn(1,"plus").click();ok(H.eval("teams[1].score")===100,"Klauen: halbe Punkte (+100)");
+await H.eval("openClue(0,2)");H.eval("document.getElementById('show').click()");btn(2,"plus").click();ok(H.eval("teams[2].score")===300,"Direkt richtig: volle Punkte");
+done()})();

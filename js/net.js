@@ -1,7 +1,8 @@
 /* Verbindungsschicht: WebRTC über PeerJS (Vermittler: PeerJS-Cloud) oder manuell per Copy-Paste.
    Der Host (Spielleiter) ist die Autorität. Nachrichten laufen Punkt-zu-Punkt, nie an alle. */
 const Net=(()=>{
-  const PREFIX="spielebox-",BASE=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],now=()=>Date.now();
+  const PREFIX="spielebox-",METERED=[{urls:"stun:stun.relay.metered.ca:80"},...["turn:global.relay.metered.ca:80","turn:global.relay.metered.ca:80?transport=tcp","turn:global.relay.metered.ca:443","turns:global.relay.metered.ca:443?transport=tcp"].map(u=>({urls:u,username:"e0b1ee828845f53027040313",credential:"ESfIpcbjS5Zv8uQ/"}))],
+  BASE=[...METERED,{urls:"stun:stun.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],now=()=>Date.now();
   let EXTRA=[];const iceList=()=>[...EXTRA,...BASE],pcfg=()=>({config:{iceServers:iceList(),sdpSemantics:"unified-plan"}});
   /* optionale eigene TURN-Server (vom Nutzer in den Einstellungen eingetragen) */
   const setTurn=t=>{EXTRA=t&&t.urls?[{urls:String(t.urls).split(/[\s,]+/).filter(Boolean),username:t.username||undefined,credential:t.credential||undefined}]:[]};

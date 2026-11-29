@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spielebox</title><meta name="description" content="Jeopardy und Werwolf im Minecraft-Stil – ohne Server, direkt im Browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%208%208%22%3E%3Crect%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%235b8731%22/%3E%3Crect%20y%3D%225%22%20width%3D%228%22%20height%3D%223%22%20fill%3D%22%237a5230%22/%3E%3C/svg%3E"><link rel="preload" href="assets/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css"></head><body>
+
+<main>
+<header id="jhead">
+  <h1>Jeopardy</h1>
+  <div class="tools">
+    <button id="toHub">🏠 Menü</button><button id="addTeam">➕ Team</button><button id="rnd">🔀 Teams mischen</button>
+    <button id="toEdit">✏️ Fragen bearbeiten</button>
+    <button id="final">🏁 Finale</button>
+    <button id="undo">↩ Feld zurück</button>
+    <button id="win">🏆 Siegerehrung</button>
+    <button id="reset">🔄 Neues Spiel</button>
+    <button class="cfgb" aria-label="Einstellungen">⚙</button>
+  </div>
+</header>
+
+<section id="hub" hidden><h1>Spielebox</h1><div id="hubBody"></div><div class="tools" style="margin-top:22px"><button class="cfgb">⚙ Einstellungen</button></div></section>
+<section id="adm" hidden><div class="bar"><h1>🛠 Spielleiter</h1><button id="admMenu">🏠 Menü</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="admBody"></div></section>
+<section id="ww" hidden><div class="bar"><h1>Werwolf</h1><button id="wwMenu">🏠 Menü</button><button id="wwNew">🛠 Lobby</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="wwBody"></div></section>
+<section id="pl" hidden><div class="bar"><h1>🎮 Spielebox</h1><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="plBody"></div></section>
+<section id="game">
+  <div class="wrap"><div class="board" id="board" role="grid" aria-label="Spielbrett"></div></div>
+  <div class="teams" id="teams"></div>
+</section>
+
+<section id="editor" hidden>
+  <h2>Fragen &amp; Kategorien bearbeiten</h2>
+  <p class="hint">Einfach eintippen – alles wird automatisch in diesem Browser gespeichert. Leere Felder werden im Spiel übersprungen.</p>
+  <div class="bar">
+    <button id="addCat">Kategorie +</button>
+    <label>Zeilen <button id="rowMinus" aria-label="Eine Zeile weniger">−</button><span id="rowN"></span><button id="rowPlus" aria-label="Eine Zeile mehr">+</button></label>
+    <label>Punkte pro Zeile <input type="number" id="step" min="10" step="10"></label>
+    <label>Sekunden <input type="number" id="time" min="5"></label>
+    <label>Set <select id="setSel"></select></label><button id="setNew">Neues Set</button><button id="setDel" class="danger">Set löschen</button>
+    <button id="startGame">Spiel starten</button>
+  </div>
+  <div class="cards" id="cards"></div>
+  <div class="panel fin" style="margin-top:18px"><div class="meta"><span>Finale (optional)</span></div><input id="fk" placeholder="Kategorie" aria-label="Finale Kategorie"><textarea id="fq" rows="2" placeholder="Finalfrage" aria-label="Finalfrage"></textarea><input id="fa" placeholder="Antwort" aria-label="Finalantwort"></div>
+  <div class="panel" style="margin-top:22px">
+    <div class="meta"><span>Sichern &amp; Teilen</span></div>
+    <textarea id="io" aria-label="Fragen als Text" placeholder="Hier steht dein Fragenset als Text. Zum Laden einfügen und auf „Text laden“ klicken."></textarea>
+    <textarea id="paste" aria-label="Tabelle einfügen" placeholder="Aus Excel/Google Sheets einfügen: pro Zeile Kategorie, Frage, Antwort (Tab-getrennt)"></textarea>
+    <button id="imp">Tabelle importieren</button>
+    <button id="out">Text erzeugen</button>
+    <button id="in">Text laden</button>
+    <button id="def" class="danger">Beispielfragen laden</button>
+  </div>
+</section>
+</main>
+
+<dialog id="mdl" aria-label="Hinweis"><div class="panel"><p class="q" id="mMsg" style="min-height:0;white-space:pre-line"></p><input id="mIn" class="cname" hidden style="margin-bottom:12px"><div class="actions"><button id="mOk">OK</button><button id="mNo">Abbrechen</button></div></div></dialog>
+
+<dialog id="cfgd" aria-label="Einstellungen"><div class="panel"><h2>⚙ Einstellungen</h2><div class="picks"><button id="snd">🔊 Ton: an</button><button id="big">🔠 Groß-Modus: aus</button><button id="fs">⛶ Vollbild</button></div><h2 style="margin-top:16px">💾 Daten &amp; Speicher</h2><p id="stBox" class="wtxt" style="font-size:18px"></p><div class="picks"><button id="expb">⬇ Export / Backup (JSON)</button><button id="impb">⬆ Import</button><button id="rstb" class="danger">🗑 Alles zurücksetzen</button></div><input type="file" id="impf" accept="application/json,.json" hidden aria-label="Backup-Datei"><div class="actions"><button id="cfgx">Schließen</button></div></div></dialog>
+<dialog id="achd" aria-label="Erfolge"><div class="panel"><h2>🏆 Erfolge &amp; Statistik</h2><div id="achBody"></div><div class="actions"><button id="achx">Schließen</button></div></div></dialog>
+<div id="toast" popover="manual" role="status"></div><canvas id="cf" popover="manual" aria-hidden="true"></canvas>
+
+<dialog id="dlg" aria-labelledby="dlgMeta">
+  <div class="panel">
+    <div class="meta"><span id="dlgMeta"></span><span id="dlgVal"></span></div>
+    <div id="bar"><i></i></div>
+    <p id="buzzMsg" hidden style="font:400 26px var(--body);color:#b00;text-align:center;margin:8px 0 0"></p>
+    <img id="dlgImg" alt="" hidden>
+    <div id="audRow" hidden style="text-align:center;margin-top:10px"><button id="aPlay">🔊 Abspielen</button><button id="aStop">■ Stopp</button><div id="aMsg" style="font:400 20px var(--body);color:#444"></div></div>
+    <p class="q" id="dlgQ"></p>
+    <p class="a" id="dlgA" hidden></p>
+    <div class="award" id="award" hidden></div>
+    <div class="actions">
+      <button id="show">Antwort zeigen</button>
+      <button id="close">Zurück zum Brett</button>
+    </div>
+  </div>
+</dialog>
+
+
+<noscript><p style="padding:20px;font:20px monospace">Diese Seite braucht JavaScript.</p></noscript>
+<script src="js/vendor/peerjs.min.js"></script><script src="js/storage.js"></script><script src="js/net.js"></script><script src="js/app.js"></script>
+</body></html>

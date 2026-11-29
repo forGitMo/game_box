@@ -19,11 +19,11 @@ function zsStrahl(){HL.strahl++;HL.set=HL.sets[HL.strahl-1];const S=HLSETS()[HL.
   const vs=items.map(x=>x.v).sort((a,b)=>a-b),med=vs[Math.floor(vs.length/2)];let bi=0;items.forEach((x,i)=>{if(Math.abs(x.v-med)<Math.abs(items[bi].v-med))bi=i});
   HL.axis=[items.splice(bi,1)[0]];HL.deck=items;HL.teams.forEach(t=>{t.lives=LIVES;t.alive=true;t.ok=0});HL.sres=null;HL.turn=(HL.strahl-1)%HL.teams.length;zsAsk()}
 function zsAsk(){HL.rid++;HL.phase="place";HL.card=HL.deck.pop();HL.last=null;zsPush()}
-function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;if(!L.ok)ax.splice(idx,0,{n:L.card.n,v:L.card.v});ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
+function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
 function zsPlace(slot){if(!HL||HL.phase!=="place")return;const t=HL.teams[HL.turn],c=HL.card,ax=HL.axis;
   const ok=slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v),ts=ax.filter(x=>x.v<c.v).length;
   HL.last={ok,slot,ts,card:{n:c.n,v:c.v},by:t.n};t.total=(t.total||0)+1;
-  if(ok){t.ok++;t.okAll++;ax.splice(slot,0,{n:c.n,v:c.v})}else{t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
+  if(ok){t.ok++;t.okAll++;ax.splice(slot,0,{n:c.n,v:c.v})}else{ax.splice(ts,0,{n:c.n,v:c.v});t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
   HL.phase="rev";const rid=HL.rid;zsPush();sfx(ok?"ok":"bad");clearTimeout(HL.tm);if(HL.mode==="room")HL.tm=setTimeout(()=>{if(HL&&HL.phase==="rev"&&HL.rid===rid)zsAdvance()},4500)}
 function zsAdvance(){if(!HL||HL.phase!=="rev")return;clearTimeout(HL.tm);const al=HL.teams.filter(t=>t.alive).length,multi=HL.teams.length>1;
   if((multi?al<=1:al===0)||HL.deck.length===0)return zsStrahlEnd();let i=HL.turn;do{i=(i+1)%HL.teams.length}while(!HL.teams[i].alive);HL.turn=i;zsAsk()}

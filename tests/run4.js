@@ -8,7 +8,7 @@ H.eval("HL.axis=[{n:'M',v:100}];HL.deck=[{n:'T',v:40},{n:'U',v:30},{n:'V',v:20},
 H.eval("zsPlace(1)");ok(H.eval("HL.last.ok===false&&HL.teams[0].lives===2"),"Falsch (Z=50 rechts von 100): −1 Leben");
 ok(H.eval("zsDisp().list.map(x=>x.n).join()")==="Z,M","Anzeige zeigt wahre Position");
 H.eval("zsAdvance()");ok(H.eval("HL.turn===1"),"Nächstes Team");
-H.eval("zsPlace(1)");ok(H.eval("HL.last.ok&&HL.axis.map(x=>x.n).join()==='M,Y'"),"Richtig einsortiert (Y=300)");
+ok(H.eval("HL.axis.map(x=>x.n).join()")==="Z,M","Falsche Karte bleibt auf der Achse");H.eval("zsPlace(2)");ok(H.eval("HL.last.ok&&HL.axis.map(x=>x.n).join()==='Z,M,Y'"),"Richtig einsortiert (Y=300)");
 H.eval("zsAdvance()");H.eval("zsPlace(0)");H.eval("zsAdvance()");// Ann: X=120 an Slot0 falsch -> 1 Leben
 ok(H.eval("HL.teams[0].lives===1"),"Ann 1 Leben");
 H.eval("zsPlace(0)");H.eval("zsAdvance()");// Bob: W=10 slot0 richtig

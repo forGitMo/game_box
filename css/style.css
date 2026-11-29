@@ -135,3 +135,7 @@ body.wnight .hint,body.wday .hint{color:#fff}
 .zc.ok{background:#b6f0a8}.zc.bad{background:#f3a6a6;animation:shake .4s}
 .slot{min-width:34px;min-height:64px;padding:4px;background:#2d6cdf;font-size:18px}.gap{display:inline-block;width:10px}
 .zteams{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.zt{flex:1 1 100px;background:var(--gui);color:var(--ink);padding:8px;text-align:center;white-space:pre-line;font:400 20px/1.2 var(--body);box-shadow:0 0 0 3px #000}.zt.on{outline:4px solid var(--gold)}.zt.dead{opacity:.45}
+
+.slot{display:flex;align-items:center;justify-content:center;border:3px dashed #fff8;color:#fff}.slot.hot{background:var(--gold);color:#000;min-width:56px}
+.hlcard.drag{user-select:none;-webkit-user-select:none;outline:3px dashed var(--gold)}
+.ghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%);width:180px;opacity:.9;margin:0!important}

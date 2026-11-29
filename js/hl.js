@@ -58,9 +58,16 @@ function hlDraw(){const b=$("hlBody");b.innerHTML="";$("hlLobby").hidden=!(HL&&H
 const zsTeams=(T,turn,mark)=>h("div",{className:"zteams"},...T.map((t,i)=>h("div",{className:"zt"+(mark&&i===turn?" on":"")+(t.alive?"":" dead"),textContent:t.n+"\n"+hearts(t.lives)+"\n"+t.score+" P"})));
 function zsAxis(list,unit,onSlot){const w=h("div",{className:"axis"}),row=h("div",{className:"arow"});
   w.append(h("div",{className:"alabel"},h("span",{textContent:"◀ niedrig"}),h("span",{textContent:"hoch ▶"})));
-  for(let i=0;i<=list.length;i++){if(onSlot){const s=h("button",{className:"slot",textContent:"▾"});s.setAttribute("aria-label","Hier einsortieren, Position "+(i+1));s.onclick=()=>onSlot(i);row.append(s)}else row.append(h("span",{className:"gap"}));
+  for(let i=0;i<=list.length;i++){if(onSlot){const s=h("div",{className:"slot",textContent:"▾"});s.__cb=()=>onSlot(i);row.append(s)}else row.append(h("span",{className:"gap"}));
     if(i<list.length){const x=list[i],c=h("div",{className:"zc"+(x.f?" "+x.f:"")},h("b",{textContent:x.n}),h("span",{textContent:hlFmt(x.v,unit)}));row.append(c)}}
   w.append(row);return w}
+function zsDrag(card){card.classList.add("drag");card.style.touchAction="none";card.style.cursor="grab";
+  card.addEventListener("pointerdown",e=>{if(e.button>0)return;e.preventDefault();const g=card.cloneNode(true);g.classList.add("ghost");document.body.append(g);
+    const mv=ev=>{g.style.left=ev.clientX+"px";g.style.top=ev.clientY+"px";g.style.display="none";const el=document.elementFromPoint(ev.clientX,ev.clientY);g.style.display="";
+      document.querySelectorAll(".slot.hot").forEach(x=>x.classList.remove("hot"));const sl=el&&el.closest&&el.closest(".slot");if(sl)sl.classList.add("hot");return sl};
+    const up=ev=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cn);const sl=mv(ev);g.remove();document.querySelectorAll(".slot.hot").forEach(x=>x.classList.remove("hot"));if(sl&&sl.__cb)sl.__cb()};
+    const cn=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cn);g.remove()};
+    window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",cn);mv(e)})}
 function zsView(b,solo){const t=HL.teams[HL.turn],u=HL.unit,d=zsDisp();
   b.append(h("p",{className:"hint",textContent:"Zahlenstrahl "+HL.strahl+"/"+HL.sets.length+" · "+HL.set+" · "+HL.base*HL.strahl+" Punkte"}));
   if(HL.phase==="end"){b.append(h("div",{className:"panel"},h("h2",{textContent:"🏆 "+(HL.winners.length?HL.winners.map(x=>x.n).join(" & ")+" gewinnt!":"Kein Sieger")}),h("p",{className:"wtxt",textContent:HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte").join("\n")}),
@@ -68,8 +75,8 @@ function zsView(b,solo){const t=HL.teams[HL.turn],u=HL.unit,d=zsDisp();
   b.append(zsTeams(HL.teams,HL.turn,HL.phase==="place"||HL.phase==="rev"));
   if(HL.phase==="sEnd"){const s=HL.sres,last=HL.strahl>=HL.sets.length;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:"Zahlenstrahl geschafft"}),h("p",{className:"wtxt",textContent:(s.win.length?"🏅 "+s.win.join(" & ")+" bekommt"+(s.win.length>1?"en":"")+" "+s.pts+" Punkte.":"Niemand bekommt Punkte.")}),
     h("button",{className:"good",textContent:last?"Zum Endergebnis":"▶ Nächster Zahlenstrahl",onclick:zsNext})));return}
-  if(HL.phase==="place"){b.append(h("div",{className:"hlcard big"},h("small",{textContent:t.n+" sortiert ein"}),h("b",{textContent:HL.card.n}),h("span",{textContent:"? "+(u||"")})),
-    h("p",{className:"hint",textContent:solo?"Tippe auf ▾ an die Stelle, wo die Karte hingehört.":"⏳ Wartet auf "+t.n+" …"}),zsAxis(d.list,u,solo?zsPlace:null));
+  if(HL.phase==="place"){const cd=h("div",{className:"hlcard big"},h("small",{textContent:t.n+" sortiert ein"}),h("b",{textContent:HL.card.n}),h("span",{textContent:"? "+(u||"")}));if(solo)zsDrag(cd);
+    b.append(cd,h("p",{className:"hint",textContent:solo?"Ziehe die Karte per Drag & Drop auf die richtige Stelle der Achse.":"⏳ Wartet auf "+t.n+" …"}),zsAxis(d.list,u,solo?zsPlace:null));
     if(!solo)b.append(h("div",{className:"picks"},h("button",{textContent:"⏭ Zug überspringen (−1 Leben)",onclick:()=>zsPlace(-1)}),h("button",{className:"danger",textContent:"Spiel beenden",onclick:zsFinish})));
     else b.append(h("div",{className:"picks"},h("button",{className:"danger",textContent:"Spiel beenden",onclick:async()=>{if(await ask("Spiel beenden?"))zsFinish()}})))}
   else{const L=HL.last;b.append(zsAxis(d.list,u),h("div",{className:"panel",style:"margin-top:12px"},h("h2",{textContent:L.ok?"✅ Richtig!":"❌ Falsch – "+L.by+" verliert ein Leben"}),
@@ -95,10 +102,10 @@ function plHL(b){const x=IBV&&IBV.hl;if(!x)return;const c=h("div",{className:"pa
     h("div",{className:"zteams"},...x.teams.map(t=>h("div",{className:"zt"+(t.n===x.turn&&x.ph==="place"?" on":"")+(t.alive?"":" dead"),textContent:t.n+"\n"+hearts(t.lives)+"\n"+t.score+" P"}))));
   if(x.ph==="end"){c.append(h("h2",{textContent:x.win?"🏆 Du hast gewonnen!":"Spiel beendet"}),h("p",{className:"wtxt",textContent:(x.ranking||[]).join("\n")}))}
   else{if(x.ph==="rev"&&PM.hlsfx!==x.rid){PM.hlsfx=x.rid;sfx(x.last&&x.last.ok?"ok":"bad")}
-    if(x.ph==="place"&&x.card)c.append(h("div",{className:"hlcard big"},h("small",{textContent:x.myTurn?"Du bist dran!":x.turn+" sortiert ein"}),h("b",{textContent:x.card.n}),h("span",{textContent:"? "+(x.strahl.unit||"")})));
     const can=x.ph==="place"&&x.myTurn&&PM.hlp!==x.rid;
+    if(x.ph==="place"&&x.card){const cd=h("div",{className:"hlcard big"},h("small",{textContent:x.myTurn?"Du bist dran!":x.turn+" sortiert ein"}),h("b",{textContent:x.card.n}),h("span",{textContent:"? "+(x.strahl.unit||"")}));c.append(cd);if(can)zsDrag(cd)}
     c.append(zsAxis(x.axis,x.strahl.unit,can?i=>{PM.hlp=x.rid;plAct({k:"hl",rid:x.rid,slot:i});plDraw()}:null));
-    if(x.ph==="place")c.append(h("p",{className:"wtxt",textContent:!x.me.alive?"💀 Du bist in diesem Zahlenstrahl ausgeschieden.":x.myTurn?(can?"Tippe auf ▾ an die richtige Stelle.":"✔ Gesendet …"):"Warte auf "+x.turn+" …"}));
+    if(x.ph==="place")c.append(h("p",{className:"wtxt",textContent:!x.me.alive?"💀 Du bist in diesem Zahlenstrahl ausgeschieden.":x.myTurn?(can?"Ziehe die Karte per Drag & Drop auf die richtige Stelle.":"✔ Gesendet …"):"Warte auf "+x.turn+" …"}));
     if(x.ph==="rev"&&x.last)c.append(h("p",{className:"wtxt",textContent:(x.last.ok?"✅ ":"❌ ")+x.last.by+(x.last.ok?" lag richtig.":" lag falsch und verliert ein Leben.")+"\n„"+x.last.card.n+"“ ("+hlFmt(x.last.card.v,x.strahl.unit)+") gehört zwischen "+(x.last.left||"–")+" und "+(x.last.right||"–")+"."}));
     if(x.ph==="sEnd"&&x.sres)c.append(h("p",{className:"wtxt",textContent:(x.sres.win.length?"🏅 "+x.sres.win.join(" & ")+" bekommt "+x.sres.pts+" Punkte.":"Niemand bekommt Punkte.")+"\nGleich geht es weiter …"}))}
   b.append(c)}

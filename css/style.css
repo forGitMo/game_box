@@ -139,3 +139,6 @@ body.wnight .hint,body.wday .hint{color:#fff}
 .slot{display:flex;align-items:center;justify-content:center;border:3px dashed #fff8;color:#fff}.slot.hot{background:var(--gold);color:#000;min-width:56px}
 .hlcard.drag{user-select:none;-webkit-user-select:none;outline:3px dashed var(--gold)}
 .ghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%);width:180px;opacity:.9;margin:0!important}
+
+.axis{position:relative}.arow{padding-left:40vw;padding-right:40vw}
+.zc.start{outline:4px solid var(--gold);background:#fff3b0}.zc small{display:block;font:400 16px var(--body);color:#865}

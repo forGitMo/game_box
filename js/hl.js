@@ -16,10 +16,10 @@ const hlPick=(sel,l)=>Object.keys(HLSETS()).filter(n=>(sel||[]).includes(n));
 /* ---- Engine (läuft im Spielleiter-Browser bzw. auf dem Einzelgerät) ---- */
 function zsInit(o){HL={mode:o.mode,code:o.code,sets:o.sets,base:o.base,teams:o.teams.map(t=>Object.assign({lives:LIVES,alive:true,ok:0,okAll:0,score:0},t)),strahl:0,rid:0,eid:"h"+Date.now()};zsStrahl()}
 function zsStrahl(){HL.strahl++;HL.set=HL.sets[HL.strahl-1];const S=HLSETS()[HL.set];HL.unit=S.unit;const items=shuffle(S.items.map(x=>({n:x[0],v:+x[1]})));
-  const vs=items.map(x=>x.v).sort((a,b)=>a-b),med=vs[Math.floor(vs.length/2)];let bi=0;items.forEach((x,i)=>{if(Math.abs(x.v-med)<Math.abs(items[bi].v-med))bi=i});
-  HL.axis=[items.splice(bi,1)[0]];HL.deck=items;HL.teams.forEach(t=>{t.lives=LIVES;t.alive=true;t.ok=0});HL.sres=null;HL.turn=(HL.strahl-1)%HL.teams.length;zsAsk()}
+  items.sort((a,b)=>a.v-b.v);const mid=items.splice(Math.floor(items.length/2),1)[0];mid.s=1;shuffle(items);
+  HL.axis=[mid];HL.deck=items;HL.teams.forEach(t=>{t.lives=LIVES;t.alive=true;t.ok=0});HL.sres=null;HL.turn=(HL.strahl-1)%HL.teams.length;zsAsk()}
 function zsAsk(){HL.rid++;HL.phase="place";HL.card=HL.deck.pop();HL.last=null;zsPush()}
-function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
+function zsDisp(){const ax=HL.axis.map(x=>({n:x.n,v:x.v,s:x.s}));if(HL.phase!=="rev"||!HL.last)return{list:ax,idx:-1};const L=HL.last,idx=L.ok?L.slot:L.ts;ax[idx].f=L.ok?"ok":"bad";return{list:ax,idx}}
 function zsPlace(slot){if(!HL||HL.phase!=="place")return;const t=HL.teams[HL.turn],c=HL.card,ax=HL.axis;
   const ok=slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v),ts=ax.filter(x=>x.v<c.v).length;
   HL.last={ok,slot,ts,card:{n:c.n,v:c.v},by:t.n};t.total=(t.total||0)+1;
@@ -59,8 +59,8 @@ const zsTeams=(T,turn,mark)=>h("div",{className:"zteams"},...T.map((t,i)=>h("div
 function zsAxis(list,unit,onSlot){const w=h("div",{className:"axis"}),row=h("div",{className:"arow"});
   w.append(h("div",{className:"alabel"},h("span",{textContent:"◀ niedrig"}),h("span",{textContent:"hoch ▶"})));
   for(let i=0;i<=list.length;i++){if(onSlot){const s=h("div",{className:"slot",textContent:"▾"});s.__cb=()=>onSlot(i);row.append(s)}else row.append(h("span",{className:"gap"}));
-    if(i<list.length){const x=list[i],c=h("div",{className:"zc"+(x.f?" "+x.f:"")},h("b",{textContent:x.n}),h("span",{textContent:hlFmt(x.v,unit)}));row.append(c)}}
-  w.append(row);return w}
+    if(i<list.length){const x=list[i],c=h("div",{className:"zc"+(x.f?" "+x.f:"")+(x.s?" start":"")},x.s?h("small",{textContent:"★ Start · Mittelwert"}):"",h("b",{textContent:x.n}),h("span",{textContent:hlFmt(x.v,unit)}));row.append(c)}}
+  w.append(row);const ctr=()=>{const e=row.querySelector(".zc.start");if(e&&w.isConnected)w.scrollLeft=e.offsetLeft-(w.clientWidth-e.offsetWidth)/2};setTimeout(ctr,0);setTimeout(ctr,120);return w}
 function zsDrag(card){card.classList.add("drag");card.style.touchAction="none";card.style.cursor="grab";
   card.addEventListener("pointerdown",e=>{if(e.button>0)return;e.preventDefault();const g=card.cloneNode(true);g.classList.add("ghost");document.body.append(g);
     const mv=ev=>{g.style.left=ev.clientX+"px";g.style.top=ev.clientY+"px";g.style.display="none";const el=document.elementFromPoint(ev.clientX,ev.clientY);g.style.display="";

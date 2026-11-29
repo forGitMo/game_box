@@ -24,6 +24,10 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 Alles liegt im Browser (localStorage für Einstellungen/Profile/Statistik/Fragensets, IndexedDB für Bilder und Audio). Es bleibt nach Neuladen erhalten.
 ⚙ Einstellungen → **Export/Backup (JSON)**, **Import**, **Alles zurücksetzen** und Speicherstatus (belegt, dauerhaft gesichert, Alter des letzten Backups).
 
+## Verbindungsprobleme
+
+Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (Vermittler nicht erreichbar / Direktverbindung gescheitert). Hilft nichts: anderes Netz probieren (mobile Daten) oder unter ⚙ Einstellungen → Verbindung einen eigenen TURN-Server eintragen (z. B. kostenloses Konto bei einem TURN-Anbieter). Der Eintrag wird nur lokal gespeichert, nicht im Code.
+
 ## Ehrliche Einschränkungen
 
 1. **Keine echte Admin-Sicherheit.** Ohne Server kann niemand Rechte durchsetzen. „Spielleiter“ ist, wer die Lobby erstellt hat und deren Host ist. Spieler können nur Nachrichten an den Host senden, der sie prüft (Vote-IDs, Lebend-Status, Team-Zuordnung, Sperrliste). Wer aber die Entwicklertools bedient, kann seinen **eigenen** Browser verändern (z. B. eigene Statistik, eigene Anzeige). Für Freundesrunden okay, nicht für Wettbewerbe.

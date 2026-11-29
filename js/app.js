@@ -371,7 +371,7 @@ function plMsg(d){if(!d||d.t!=="state"||!d.s||typeof d.s!=="object")return;IBV=d
 function plJoin(code){code=(code||"").trim().toUpperCase();if(!/^[A-Z0-9]{4,8}$/.test(code)){PM.jm="Bitte einen gültigen Code eingeben.";return plDraw()}
   const p=PRF();if(!p){PM.jm="Lege zuerst dein Profil an.";return plDraw()}
   leaveNet(false);PCODE=code;PM.jm="";
-  NETC=Net.join(code,{pid:GID,onMsg:plMsg,onOpen:()=>{const q=PRF()||p;plSend({t:"join",name:q.name,av:q.av,col:q.col})},onStatus:s=>{NETST=s;plDraw()}});plDraw()}
+  NETC=Net.join(code,{pid:GID,onMsg:plMsg,onOpen:()=>{const q=PRF()||p;plSend({t:"join",name:q.name,av:q.av,col:q.col})},onStatus:s=>{NETST=s;plDraw()},onDiag:d=>{PM.diag=d;plDraw()}});plDraw()}
 async function plManual(offer){const p=PRF();if(!p){PM.jm="Lege zuerst dein Profil an.";return plDraw()}
   try{leaveNet(false);PM.jm="";const R=await Net.joinManual(offer,{pid:GID,onMsg:plMsg,onOpen:()=>{plSend({t:"join",name:p.name,av:p.av,col:p.col})},onStatus:s=>{NETST=s;plDraw()}});NETC=R;PM.answer=R.answer;NETST="manual";plDraw()}
   catch(e){PM.jm="Der Text vom Spielleiter ist ungültig oder wird nicht unterstützt.";plDraw()}}
@@ -380,7 +380,7 @@ const NS={connecting:"🟡 Verbinde …",online:"🟢 Verbunden",retry:"🟡 Ver
 function plDraw(){if($("pl").hidden)return;const b=$("plBody");b.innerHTML="";const pr=PRF();
   if(!pr||PM.edit)return plProfile(b);
   b.append(h("div",{className:"panel"},h("h2",{textContent:pr.av+" "+pr.name}),h("div",{className:"picks"},h("button",{textContent:"✏️ Profil",onclick:()=>{PM.edit=1;plDraw()}}),h("button",{textContent:"📊 Erfolge & Historie",onclick:showStats}))));
-  const lob=IBV&&IBV.lob;if(PCODE||NETC)b.append(h("p",{className:"hint",textContent:NS[NETST]||""}));
+  const lob=IBV&&IBV.lob;if(PCODE||NETC)b.append(h("p",{className:"hint",textContent:(NS[NETST]||"")+(NETST!=="online"&&PM.diag?"\n"+PM.diag:"")}));
   if(!lob)return plJoinForm(b);plLobby(b,lob)}
 function plProfile(b){const pr=PRF();PM.av=PM.av||(pr&&pr.av)||AVS[0];PM.col=PM.col||(pr&&pr.col)||COLS[1];
   const inp=h("input",{className:"cname",maxLength:20,placeholder:"Benutzername",value:PM.nd!=null?PM.nd:(pr?pr.name:"")});inp.setAttribute("aria-label","Benutzername");inp.oninput=()=>{PM.nd=inp.value};
@@ -431,6 +431,9 @@ $("impf").onchange=async()=>{const f=$("impf").files[0];$("impf").value="";if(!f
   try{const o=JSON.parse(await f.text());if(!o||o.app!=="spielebox")throw new Error("Das ist keine Spielebox-Sicherung.");
     if(!await ask("Sicherung einlesen? Gleiche Daten in diesem Browser (Fragensets, Profil, Statistik) werden überschrieben."))return;
     await Store.importAll(o);toast("Import fertig – lade neu …");setTimeout(()=>location.reload(),700)}catch(e){ask("Import fehlgeschlagen: "+(e&&e.message||"Datei ungültig"),{alert:1})}};
+const TU=()=>Store.lsGet("-turn",{});Net.setTurn(TU());
+$("turnSave").onclick=()=>{const o={urls:$("turnUrl").value.trim(),username:$("turnUser").value.trim(),credential:$("turnPass").value};Store.lsSet("-turn",o);Net.setTurn(o);toast(o.urls?"TURN-Server gespeichert":"TURN-Server entfernt")};
+(()=>{const o=TU();$("turnUrl").value=o.urls||"";$("turnUser").value=o.username||"";$("turnPass").value=o.credential||""})();
 $("rstb").onclick=async()=>{if(!await ask("ALLE lokalen Daten dieser Spielebox löschen (Fragensets, Bilder, Audio, Profil, Statistik)? Das kann nicht rückgängig gemacht werden. Erstelle vorher ein Backup!"))return;
   if(await ask("Wirklich alles löschen?")){await Store.resetAll();location.hash="";location.reload()}};
 document.querySelectorAll(".cfgb").forEach(b=>{const o=b.onclick;b.onclick=()=>{o&&o();drawStorage()}});

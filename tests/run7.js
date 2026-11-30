@@ -79,6 +79,20 @@ const leaver=H.eval("RS.players[RS.turn].n");P[leaver].eval("plSend({t:'leave'})
 ok(H.eval("RS.players.length===2&&!RS.players.some(p=>p.n==="+JSON.stringify(leaver)+")&&RS.phase==='roll'"),"Wer geht, wird entfernt, der Nächste ist dran");
 ok(W.filter(w=>w.name!==leaver).filter(w=>w.eval("IBV.wr.myTurn")).length===1,"Wieder genau einer am Zug");
 H.eval("admReset('"+code+"')");await sleep(50);ok(H.eval("RS===null"),"Zurücksetzen beendet die Reise");
+/* Animationen: Bewegungs-Ereignisse */
+console.log("Würfelreise: Animationen");
+{const A=mk("anim");await sleep(50);
+A.eval("wrInit({code:'Z',qset:curName,players:[{uid:'a',n:'Ana',av:'🦊',col:'#e74c3c'},{uid:'b',n:'Ben',av:'🐸',col:'#3498db'}]});go('wr')");
+ok(A.eval("RS.ev&&RS.ev.id===1&&RS.ev.st.length===0"),"Start-Ereignis ohne Bewegung");
+A.eval("RS.players[0].pos=3;wrRoll(4)");
+ok(A.eval("JSON.stringify(RS.ev.st)")==='[["Ana",3,7,"walk"],["Ana",7,10,"f"]]'&&A.eval("RS.ev.die===4&&RS.ev.fx==='f'"),"Wurf + Rückenwind als Schritte");
+ok(A.eval("JSON.stringify(wrPayload(RS.players[1]).ev)===JSON.stringify(RS.ev)"),"Ereignis geht an die Handys");
+A.eval("RS.phase='roll';RS.turn=0;RS.players[0].pos=10;wrRoll(5)");ok(A.eval("RS.ev.st[1][3]==='p'&&RS.ev.st[1][2]===22"),"Abkürzung als Sprung");
+ok(A.document.querySelectorAll("#wrBody .wrtk").length===2&&A.document.querySelectorAll("#wrBody .wrc.nR,#wrBody .wrc.nL,#wrBody .wrc.nU").length===41,"Figuren und Pfadstücke gezeichnet");
+const tk=A.eval("(()=>{const t=WRV.h.tk.Ana;return[t.style.left,t.style.top]})()"),xy=A.eval("wrXY(22)");
+ok(Math.abs(parseFloat(tk[0])-(xy[0]+.5)/7*100)<.01,"Figur steht auf ihrem Feld (ohne Animation bei reduzierter Bewegung)");
+A.eval("RS.phase='roll';RS.turn=0;RS.players[0].pos=39;wrRoll(2)");await sleep(20);ok(A.document.querySelector("#wrBody .wrwin")&&A.document.querySelectorAll("#wrBody .wrps").length===2,"Siegerpodest");
+A.document.querySelector("#wrBody .wrwin").click();ok(!A.document.querySelector("#wrBody .wrwin"),"Podest lässt sich wegtippen");}
 /* Hub */
 H.eval("go('hub')");ok(H.document.getElementById("hubBody").textContent.includes("Würfelreise"),"Hub zeigt die Würfelreise");
 done()})().catch(e=>{console.error(e);process.exit(1)});

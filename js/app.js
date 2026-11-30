@@ -113,6 +113,7 @@ $("setNew").onclick=async()=>{const n=((await ask("Name des neuen Sets:",{input:
 $("setDel").onclick=async()=>{const k=Object.keys(sets);if(k.length>1&&await ask("Set „"+curName+"“ löschen?")){delete sets[curName];useSet(Object.keys(sets)[0])}};
 $("imp").onclick=()=>{const rows=$("paste").value.split("\n").map(l=>l.split(/\t|;/)).filter(x=>x.length>=3&&x[0].trim());if(!rows.length){ask("Keine gültigen Zeilen gefunden (Kategorie, Frage, Antwort).",{alert:1});return}const m=new Map();rows.forEach(([c,q,a])=>{c=c.trim();if(!m.has(c))m.set(c,[]);m.get(c).push([q.trim(),a.trim(),""])});cfg.cats=[...m].map(([n,q])=>({n,q}));cfg.rows=Math.min(10,Math.max(...[...m.values()].map(q=>q.length)));fix();save();$("paste").value="";drawEditor()};
 $("moreB").onclick=()=>{const m=$("moreM"),o=m.hidden;m.hidden=!o;$("moreB").setAttribute("aria-expanded",o)};
+document.querySelectorAll("[data-proxy]").forEach(b=>b.onclick=()=>{$("moreM").hidden=true;$("moreB").setAttribute("aria-expanded",false);$(b.dataset.proxy).click()});
 document.addEventListener("keydown",e=>{
   if($("dlg").open){if(e.code==="Space"&&!$("show").hidden){e.preventDefault();$("show").click()}return}
   const t=[...document.querySelectorAll(".tile")],i=t.indexOf(document.activeElement);if(i<0)return;
@@ -464,13 +465,14 @@ async function admClose(c){if(!await ask("Lobby „"+c+"“ schließen? Alle Spi
 function drawHub(){const b=$("hubBody");b.innerHTML="";
   const hs=Store.lsGet("-hostsave",{}),old=Object.keys(hs).filter(c=>!LOBS[c]);
   old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?(Store.lsGet("-wwsave",{})[c]?" Die laufende Werwolf-Runde wird fortgesetzt.":" Die Werwolf-Runde muss neu gestartet werden."):"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];wDrop(c);Store.lsSet("-hostsave",o);drawHub()}})))));
-  b.append(h("div",{className:"hubg"},
-    h("button",{className:"gcard",onclick:()=>go("jeo")},"🎯 Jeopardy (ein Gerät)",h("small",{textContent:"Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm."})),
-    h("button",{className:"gcard",onclick:()=>{HL=null;go("hl")}},"📈 Higher or Lower (ein Gerät)",h("small",{textContent:"Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl."})),
-    h("button",{className:"gcard",onclick:()=>admOpen(null)},"🛠 Spiel leiten",h("small",{textContent:"Online-Lobby erstellen (Jeopardy, Werwolf oder Higher or Lower), Freunde einladen. Du bist Spielleiter und siehst alles."})),
-    h("button",{className:"gcard",onclick:()=>go("pl")},"🎮 Mitspielen",h("small",{textContent:"Einer Lobby mit Einladungscode oder Link beitreten, Rolle und Aktionen auf deinem Gerät."})),
-    h("button",{className:"gcard",onclick:()=>{go("jeo");view("editor")}},"✏️ Fragensets",h("small",{textContent:"Kategorien, Fragen, Bilder und Audio bearbeiten."}))));
-  b.append(h("div",{className:"tools",style:"margin-top:18px"},h("button",{textContent:"📊 Erfolge & Statistik",onclick:showStats})))}
+  const card=(ic,t,d,f)=>h("button",{className:"gcard",onclick:f},h("span",{className:"gi",textContent:ic,ariaHidden:"true"}),h("b",{textContent:t}),h("small",{textContent:d}));
+  b.append(h("h2",{className:"sect",textContent:"An einem Gerät"}),h("div",{className:"hubg"},
+    card("🎯","Jeopardy","Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm.",()=>go("jeo")),
+    card("📈","Higher or Lower","Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl.",()=>{HL=null;go("hl")})));
+  b.append(h("h2",{className:"sect",textContent:"Online mit Handys"}),h("div",{className:"hubg"},
+    card("🛠","Spiel leiten","Lobby für Jeopardy, Werwolf oder Higher or Lower erstellen und Freunde einladen. Du bist Spielleiter und siehst alles.",()=>admOpen(null)),
+    card("🎮","Mitspielen","Mit Einladungscode oder Link einer Lobby beitreten. Rolle und Aktionen erscheinen auf deinem Gerät.",()=>go("pl"))));
+  b.append(h("h2",{className:"sect",textContent:"Mehr"}),h("div",{className:"tools"},h("button",{textContent:"✏️ Fragensets bearbeiten",onclick:()=>{go("jeo");view("editor")}}),h("button",{textContent:"📊 Erfolge & Statistik",onclick:showStats})))}
 /* ---- Spieler ---- */
 function leaveNet(keepMsg){if(NETC){try{NETC.close()}catch(e){}}NETC=null;NETST="";PCODE=null;IBV=null;if(!keepMsg)PM.jm=""}
 const plSend=o=>NETC?NETC.send(o):false;

@@ -1,20 +1,22 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spielebox</title><meta name="description" content="Jeopardy und Werwolf im Minecraft-Stil – ohne Server, direkt im Browser.">
+<title>Spielebox</title><meta name="description" content="Jeopardy, Werwolf und Higher or Lower im Pixel-Stil – ohne Server, direkt im Browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%208%208%22%3E%3Crect%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%235b8731%22/%3E%3Crect%20y%3D%225%22%20width%3D%228%22%20height%3D%223%22%20fill%3D%22%237a5230%22/%3E%3C/svg%3E"><link rel="preload" href="assets/fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3b2614"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="stylesheet" href="css/style.css"></head><body>
 
 <main>
-<header id="jhead">
-  <h1>Jeopardy</h1>
+<header id="jhead" class="top">
+  <button id="toHub" class="back">🏠 Menü</button>
+  <h1>🎯 Jeopardy</h1>
   <div class="tools">
-    <button id="toHub">🏠 Menü</button>
-    <button id="final">🏁 Finale</button>
-    <button id="win" class="good">🏆 Siegerehrung</button>
+    <button id="final" class="wide">🏁 Finale</button>
+    <button id="win" class="good wide">🏆 Siegerehrung</button>
     <button id="moreB" aria-expanded="false" aria-controls="moreM">⋯ Mehr</button>
     <button class="cfgb" aria-label="Einstellungen">⚙</button>
   </div>
   <div class="tools more" id="moreM" hidden>
+    <button class="narrow" data-proxy="final">🏁 Finale</button>
+    <button class="narrow good" data-proxy="win">🏆 Siegerehrung</button>
     <button id="addTeam">➕ Team</button>
     <button id="rnd">🔀 Teams mischen</button>
     <button id="toEdit">✏️ Fragen bearbeiten</button>
@@ -23,11 +25,11 @@
   </div>
 </header>
 
-<section id="hub" hidden><h1>Spielebox</h1><div id="hubBody"></div><div class="tools" style="margin-top:22px"><button class="cfgb">⚙ Einstellungen</button></div></section>
-<section id="adm" hidden><div class="bar"><h1>🛠 Spielleiter</h1><button id="admMenu">🏠 Menü</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="admBody"></div></section>
-<section id="ww" hidden><div class="bar"><h1>Werwolf</h1><button id="wwMenu">🏠 Menü</button><button id="wwNew">🛠 Lobby</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="wwBody"></div></section>
-<section id="hl" hidden><div class="bar"><h1>📈 Higher or Lower</h1><button id="hlMenu">🏠 Menü</button><button id="hlLobby" hidden>🛠 Lobby</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="hlBody"></div></section>
-<section id="pl" hidden><div class="bar"><h1>🎮 Spielebox</h1><button class="cfgb" aria-label="Einstellungen">⚙</button></div><div id="plBody"></div></section>
+<section id="hub" hidden><div class="bar top"><h1 class="logo">Spielebox</h1><div class="tools"><button class="cfgb" aria-label="Einstellungen">⚙</button></div></div><div id="hubBody"></div></section>
+<section id="adm" hidden><div class="bar top"><button id="admMenu" class="back">🏠 Menü</button><h1>🛠 Spiel leiten</h1><div class="tools"><button class="cfgb" aria-label="Einstellungen">⚙</button></div></div><div id="admBody"></div></section>
+<section id="ww" hidden><div class="bar top"><button id="wwMenu" class="back">🏠 Menü</button><h1>🐺 Werwolf</h1><div class="tools"><button id="wwNew">🛠 Lobby</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div></div><div id="wwBody"></div></section>
+<section id="hl" hidden><div class="bar top"><button id="hlMenu" class="back">🏠 Menü</button><h1>📈 Higher or Lower</h1><div class="tools"><button id="hlLobby" hidden>🛠 Lobby</button><button class="cfgb" aria-label="Einstellungen">⚙</button></div></div><div id="hlBody"></div></section>
+<section id="pl" hidden><div class="bar top"><h1>🎮 Mitspielen</h1><div class="tools"><button class="cfgb" aria-label="Einstellungen">⚙</button></div></div><div id="plBody"></div></section>
 <section id="game">
   <p class="swipe" id="swipe">↔ Brett seitlich wischen, um alle Kategorien zu sehen</p>
   <div class="wrap"><div class="board" id="board" role="grid" aria-label="Spielbrett"></div></div>

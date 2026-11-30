@@ -145,3 +145,49 @@ body.wnight .hint,body.wday .hint{color:#fff}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--gui);color:var(--ink);padding:10px 14px;font:400 22px var(--body);box-shadow:inset -3px -3px 0 #555,inset 3px 3px 0 #fff,0 0 0 3px #000;user-select:none;-webkit-user-select:none}
 .chip.drag{cursor:grab}.ghost.chip{width:auto}.pool{margin-top:14px}
+
+/* ---- v3: einheitliche Kopfleiste, Startseite, Formulare, Handy ---- */
+:root{--gap:14px;--field:#8b8b8b;--bevel-in:inset 3px 3px 0 #373737,inset -3px -3px 0 #fff}
+/* Kopfleiste: gleich auf allen Seiten */
+.top,header.top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 20px;padding:0 0 14px;border-bottom:4px solid rgba(0,0,0,.35)}
+.top h1{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.top .tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0}
+.top button{margin:3px}
+.top .back{flex:0 0 auto}
+.top .more{flex-basis:100%;margin:6px 0 0;justify-content:flex-start}
+.cfgb{font-size:20px;line-height:1;padding:10px 13px;text-shadow:none}
+.narrow{display:none}
+@media (max-width:640px){
+  .top{gap:6px}
+  .top h1{font-size:clamp(18px,6vw,26px)}
+  .top:has(.back) h1{order:-1;flex-basis:100%}
+  .gcard{min-height:0}.gcard .gi{font-size:32px}
+  .picks button{flex:1 1 auto}
+  .top .tools{flex:1 1 auto}
+  .top .tools button,.tools .cfgb{flex:0 0 auto}
+  .top .wide{display:none}.top .more .narrow{display:inline-block}
+  .top .more button{flex:1 1 40%}
+}
+/* Startseite */
+.logo{font-size:clamp(24px,6vw,42px)}
+h2.sect{font:400 12px/1.4 var(--px);color:#f3e9c6;margin:24px 0 12px;text-shadow:2px 2px 0 #000}
+#hubBody>h2.sect:first-child,#hubBody>.panel+h2.sect{margin-top:4px}
+.hubg{gap:18px}
+.gcard{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;margin:4px;min-height:170px}
+.gcard .gi{font-size:40px;line-height:1}
+.gcard b{font:400 15px/1.5 var(--px);font-weight:400}
+.gcard small{margin-top:0;font:400 22px/1.25 var(--body);color:#3a3a3a}
+.gcard:hover:not(:disabled){transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.gcard:hover:not(:disabled){transform:none}}
+/* Formulare: ein Feldstil für alle Eingaben */
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]),select,textarea){font:400 21px/1.2 var(--body);color:#fff;background:var(--field);border:0;border-radius:0;box-shadow:var(--bevel-in);padding:5px 8px;max-width:100%}
+.panel .cname{display:block;margin:4px 0 12px}
+.panel .wtxt+.cname{margin-top:-6px}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:28px;height:28px;margin:0 4px;background:var(--field) center/18px no-repeat;box-shadow:var(--bevel-in);cursor:pointer;vertical-align:middle}
+input[type=checkbox]:checked{background-color:var(--good);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 4l2 2 4-4' stroke='%23fff' stroke-width='1.6' fill='none' stroke-linecap='square'/%3E%3C/svg%3E")}
+input[type=file]{font:400 18px var(--body);max-width:100%}
+input[type=file]::file-selector-button{font:400 10px/1.4 var(--px);color:#fff;background:var(--stone);border:0;padding:8px 10px;margin-right:8px;cursor:pointer;box-shadow:inset -3px -3px 0 #555,inset 3px 3px 0 #bbb,0 0 0 2px #000}
+details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
+/* Touch-Geräte: Tastatur-Hinweis ausblenden */
+@media (hover:none){.kbd{display:none}}
+.teams+.kbd{margin-top:16px}

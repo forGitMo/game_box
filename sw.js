@@ -1,5 +1,5 @@
 /* Service Worker: Netzwerk zuerst (so kommen Updates sofort an), bei fehlendem Netz aus dem Cache. */
-const V="spielebox-v3",FILES=["./","index.html","css/style.css","js/app.js","js/net.js","js/storage.js","js/hl.js","js/vendor/peerjs.min.js","js/vendor/qrcode.js","assets/fonts/press-start-2p-latin-400-normal.woff2","assets/fonts/vt323-latin-400-normal.woff2","manifest.webmanifest","assets/icon-192.png"];
+const V="spielebox-v4",FILES=["./","index.html","css/style.css","js/app.js","js/net.js","js/storage.js","js/hl.js","js/vendor/peerjs.min.js","js/vendor/qrcode.js","assets/fonts/press-start-2p-latin-400-normal.woff2","assets/fonts/vt323-latin-400-normal.woff2","manifest.webmanifest","assets/icon-192.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;

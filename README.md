@@ -19,6 +19,7 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 - **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** wird ebenfalls fortgesetzt: Rollen, Lebende, Tränke, Liebespaar usw. werden an jeder Schrittgrenze gespeichert. Nach dem Neuladen beginnt der aktuelle Schritt (z. B. Nachtschritt oder Abstimmung) neu; angefangene Stimmen müssen wiederholt werden. Eine laufende **Würfelreise** und **Higher or Lower**-Runde gehen genau an der Stelle weiter, an der sie waren (Positionen, Zug, laufendes Minispiel mit bereits gesendeten Antworten bzw. Zahlenstrahl, Leben und Punkte).
 - **Jeopardy:** Fragetypen Multiple Choice und Schätzfrage (Editor, Spielerantworten auf dem Handy, Auto-Wertung), Fragenpakete (Filme, Musik, Tiere, Sport, Essen, Technik, Multiple Choice, Schätzen), Fragen/Kategorien verschieben und kopieren, Fragensets als Datei exportieren/importieren.
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
+- **Werwolf an einem Gerät:** ohne Spielleiter, Rollen reihum, das Gerät ist nachts der Erzähler. Details im Abschnitt unten.
 - **Higher or Lower (Zahlenstrahl):** neues Spiel für ein Gerät oder die Online-Lobby. Wörter per Drag & Drop auf einem Zahlenstrahl einsortieren, 3 Leben pro Strahl, steigende Punkte pro Strahl, eigene Listen. Details im Abschnitt unten.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
 
@@ -30,6 +31,16 @@ Würfel-Brettspiel für die Online-Lobby (2 bis 8 Spieler empfohlen). Hub → **
 - **Felder:** 🎯 Quiz und 📈 Zahlenstrahl (Minispiel für alle), 🐺 Wolf (der Spieler schickt jemanden 3 Felder zurück; ohne Wahl trifft es den Führenden), ⏩ +3, ⏪ −3, 🌀 Abkürzung, 🎲 nochmal würfeln. Felder, auf die man durch eine Feldwirkung oder ein Minispiel kommt, lösen nichts weiter aus.
 - **Minispiele:** eine Runde = eine Frage, 25 Sekunden. Richtig = 2 Felder vor, wer auf dem Feld steht, bekommt +1 extra. 🎯 nimmt eine Frage aus dem gewählten Jeopardy-Set und allen Fragenpaketen (ohne Bild/Audio): Multiple Choice und Schätzfragen (am nächsten dran gewinnt) werden automatisch gewertet, bei freien Antworten tippt der Spielleiter an, wer richtig lag. 📈 zeigt eine Karte mit Wert aus den Higher-or-Lower-Listen und fragt, ob eine zweite höher oder niedriger ist; der Wert wird erst nach dem Aufdecken gesendet.
 - Ist ein Spieler offline, kann der Spielleiter für ihn würfeln. Wer die Lobby verlässt, wird aus der Reise entfernt. Lädt der Spielleiter neu, geht die Reise nach „Lobby wiederherstellen“ an derselben Stelle weiter.
+
+## Werwolf an einem Gerät
+
+Hub → **An einem Gerät → 🐺 Werwolf**. Kein Spielleiter nötig: Namen eintippen (4 bis 20), Rollen zählen, optional Diskussionszeit und vorgelesene Ansagen.
+
+- **Rollen verteilen:** Das Gerät geht reihum. Jede Person tippt „Ich bin …“, sieht ihre Rolle (Werwölfe auch ihr Rudel) und verbirgt sie wieder.
+- **Nacht:** Das Gerät liegt in der Mitte und ist der Erzähler. Es ruft jede Rolle einzeln auf („Seherin, wach auf und nimm das Gerät“), erst nach „Ich bin wach“ erscheinen Auswahl und Ergebnis, danach „Gerät zurücklegen, Augen zu“. Die Werwölfe wachen gemeinsam auf, einer tippt das Opfer.
+- **Geheimpost am Morgen:** Spielen Mädchen oder Urwolf mit (oder hat Amor in der ersten Nacht ein Paar gewählt), geht das Gerät vor der Ansage reihum. Jede Person sieht ihre Nachricht (Hinweis des Mädchens, Infektion, Verliebt) oder „Nichts Neues“. Weil alle dran sind, verrät die Runde nichts.
+- **Tag:** Tote werden mit Rolle angesagt, das Dorf stimmt ab und tippt gemeinsam den Namen. „🔒 Rolle nachsehen“ zeigt einer Person geheim ihre Rolle und Notizen.
+- Spielleiter-Werkzeuge, „Rollen zeigen“ und Protokoll gibt es in diesem Modus nicht. Eine laufende Runde übersteht das Neuladen der Seite noch nicht.
 
 ## Higher or Lower (Zahlenstrahl)
 
@@ -85,6 +96,7 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 - `node tests/run6.js`: Ratelimiting und Eingabeprüfungen (Nachrichtenflut, zu große Nachrichten, Anmeldefrist, Namen/Chat bereinigen, Fragenset-, Backup- und TURN-Eingaben prüfen).
 - `node tests/run7.js`: Würfelreise (Brett, Würfeln nur durch den Spieler am Zug, alle Feldwirkungen, Wolf, Quiz/Schätzfrage/freie Antwort, Zahlenstrahl, Lösung nicht vorab gesendet, Ziel, Statistik, Spieler verlässt das Spiel).
 - `node tests/run8.js`: Würfelreise und Higher or Lower nach Neuladen des Spielleiters fortsetzen (während Minispiel, Würfeln, Zug und Auflösung; Spielende und Zurücksetzen löschen den Spielstand).
+- `node tests/run9.js`: Werwolf an einem Gerät (Einstellungen, Rollen reihum, Nachtaufrufe, Geheimpost mit Mädchen/Urwolf/Amor, Rolle nachsehen, Abstimmung, Ende, Online-Runde unberührt).
 
 **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
 

@@ -221,7 +221,7 @@ const RI={Werwolf:["🐺","#a33"],Urwolf:["🐺","#6b0f1a"],Dorfbewohner:["🧑�
 const rIco=r=>(RI[r]||["❔"])[0],isWolf=p=>!!p&&(p.r==="Werwolf"||p.r==="Urwolf"||!!p.inf),vw=k=>{const p=W.p.find(p=>W.dev[p.n]===k);return p&&p.r==="Bürgermeister"?2:1},mayorName=()=>{const m=W.p.find(p=>p.r==="Bürgermeister");return m&&m.alive?m.n:""};
 let W=null,wc={names:"",cnt:{Werwolf:2,Urwolf:0,Seherin:1,Hexe:1,Jäger:0,Amor:0,Beschützer:0,Mädchen:0,Bürgermeister:0,Dieb:0}};
 const wwClear=()=>{const b=$("wwBody");b.innerHTML="";return b},wAlive=()=>W.p.filter(x=>x.alive),wHas=r=>W.p.some(x=>x.r===r&&x.alive);
-function paint(v){const b=wwClear();W.last=v;
+function paint(v){const b=wwClear();W.last=v;$("wwNew").hidden=!!W.loc;
   if(!W.log)W.log=[];const le=v.title+": "+(v.text||"");if(W.log[0]!==le)W.log.unshift(le);W.log.length=Math.min(W.log.length,100);
   const nt=/^Nacht/.test(v.title||"");document.body.classList.toggle("wnight",nt);document.body.classList.toggle("wday",!nt);
   if(W.room&&!v.nr&&W.started)hE({t:"stat",alive:wAlive().map(x=>x.n),dead:W.p.filter(x=>!x.alive).map(x=>x.n),ph:nt?"Nacht":"Tag",mayor:mayorName(),paused:!!W.paused,until:W.until?Math.max(1,Math.round((W.until-Date.now())/1000)):0});
@@ -231,7 +231,7 @@ function paint(v){const b=wwClear();W.last=v;
     if(W.until&&W.until>Date.now()-60000)b.append(h("div",{className:"timer",id:"wTimer"}))}
   const c=h("div",{className:"panel"},h("h2",{textContent:v.title}),h("p",{className:"wtxt",textContent:v.text||""}));
   [v.picks,v.btns].forEach(l=>{if(l)c.append(h("div",{className:"picks"},...l.map(p=>h("button",{textContent:p.label,onclick:p.cb}))))});
-  b.append(c);if(!v.nr){b.append(h("button",{textContent:W.show?"Rollen verbergen":"Rollen zeigen (Spielleiter)",onclick:()=>{W.show=!W.show;paint(v)}}));wTools(b)}}
+  b.append(c);if(!v.nr&&W.loc)wlTools(b,v);else if(!v.nr){b.append(h("button",{textContent:W.show?"Rollen verbergen":"Rollen zeigen (Spielleiter)",onclick:()=>{W.show=!W.show;paint(v)}}));wTools(b)}}
 function wTools(b){const d=h("details",{className:"panel",style:"margin-top:14px"},h("summary",{textContent:"🛠 Spielleiter-Werkzeuge"}));d.open=!!W.toolsOpen;d.ontoggle=()=>{W.toolsOpen=d.open};
   const sp=h("select",{});sp.setAttribute("aria-label","Spieler");W.p.forEach((p,i)=>sp.append(h("option",{value:i,textContent:p.n+(p.alive?"":" †")+" ("+p.r+")",selected:i===(W.selP|0)})));sp.onchange=()=>{W.selP=+sp.value};
   const sr=h("select",{});sr.setAttribute("aria-label","Rolle");Object.keys(RI).forEach(r=>sr.append(h("option",{value:r,textContent:rIco(r)+" "+r,selected:r===(W.selR||"Dorfbewohner")})));sr.onchange=()=>{W.selR=sr.value};
@@ -249,12 +249,12 @@ function wsKill(p){if(!p||!p.alive)return;wDie([p]);W.log.unshift("Spielleiter t
 function wsRevive(p){if(!p||p.alive)return;p.alive=true;hInfo(p,"Der Spielleiter hat dich wiederbelebt.");W.log.unshift("Spielleiter belebt "+p.n+" wieder");wSave();paint(W.last)}
 function wsRole(p,r){if(!p||!RI[r])return;p.r=r;if(r!=="Werwolf")p.inf=false;hRole(p);W.p.filter(isWolf).forEach(hRole);W.log.unshift("Spielleiter ändert Rolle von "+p.n+" zu "+r);wSave();paint(W.last)}
 setInterval(()=>{const e=$("wTimer");if(e&&W&&W.until){const s=Math.max(0,Math.round((W.until-Date.now())/1000));e.textContent="⏳ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+(s===0?" – Zeit um!":"")}},1000);
-function wNight(){W.v=null;W.px=null;W.sv=false;W.steps=[];W.until=0;W.lastProt=W.prot||null;W.prot=null;W.infect=null;if(W.night===1&&W.p.some(x=>x.r==="Dieb"))W.steps.push("Dieb");if(W.night===1&&W.p.some(x=>x.r==="Amor"))W.steps.push("Amor");if(wHas("Beschützer"))W.steps.push("Beschützer");if(wHas("Seherin"))W.steps.push("Seherin");W.steps.push("Werwolf");if(wHas("Urwolf")&&!W.infUsed)W.steps.push("Urwolf");if(wHas("Hexe"))W.steps.push("Hexe");W.s=-1;wNext()}
-function wNext(){W.s++;if(W.s>=W.steps.length)return wDay();wSave({ph:"night",s:W.s});const s=W.steps[W.s],al=wAlive(),T="Nacht "+W.night+" · "+s;
+function wNight(){W.v=null;W.px=null;W.sv=false;W.steps=[];W.until=0;W.lastProt=W.prot||null;W.prot=null;W.infect=null;if(W.night===1&&W.p.some(x=>x.r==="Dieb"))W.steps.push("Dieb");if(W.night===1&&W.p.some(x=>x.r==="Amor"))W.steps.push("Amor");if(wHas("Beschützer"))W.steps.push("Beschützer");if(wHas("Seherin"))W.steps.push("Seherin");W.steps.push("Werwolf");if(wHas("Urwolf")&&!W.infUsed)W.steps.push("Urwolf");if(wHas("Hexe"))W.steps.push("Hexe");W.s=-1;W.loc?wlIntro():wNext()}
+function wNext(){if(W.loc&&W.s>=0&&W.woke===W.night+":"+W.s&&!W.hand){W.hand=1;return wlSleep(wNext)}W.hand=0;W.s++;if(W.s>=W.steps.length)return wDay();wSave({ph:"night",s:W.s});const s=W.steps[W.s],al=wAlive(),T="Nacht "+W.night+" · "+s;
   const pick=(t,l,f)=>wAsk(s,{title:T,text:t,picks:l.map(x=>({label:x.n,cb:()=>f(x)}))},s==="Werwolf");
   if(s==="Dieb")return wThief(T);if(s==="Beschützer")return pick("Der Beschützer wacht auf und schützt eine Person (nicht dieselbe wie gestern).",al.filter(x=>x!==W.lastProt),x=>{W.prot=x;wNext()});if(s==="Urwolf")return wInfect(T);
-  if(s==="Amor")pick("Alle schlafen ein. Amor wacht auf und zeigt auf die erste verliebte Person.",al,a=>pick("Jetzt die zweite verliebte Person.",al.filter(x=>x!==a),b=>{W.lov=[a,b];W.lov.forEach(l=>hInfo(l,"Du bist verliebt in "+W.lov.find(y=>y!==l).n+"."));paint({title:T,text:"Amor zeigt auf "+a.n+" und "+b.n+". Beide öffnen kurz die Augen und erkennen sich.",btns:[{label:"Weiter",cb:wNext}]})}));
-  else if(s==="Seherin")pick("Die Seherin wacht auf und zeigt auf eine Person.",al,x=>paint({title:T,text:(W.p.filter(p=>p.r==="Seherin"&&p.alive).forEach(p=>hInfo(p,x.n+" ist: "+x.r+(x.inf?" (infiziert, jetzt Werwolf)":"")+".")),"")+x.n+" ist: "+x.r+(x.inf?" (infiziert)":"")+". (Zeige der Seherin Daumen hoch für Werwolf, sonst Daumen runter.)",btns:[{label:"Seherin schläft ein",cb:wNext}]}));
+  if(s==="Amor")pick("Alle schlafen ein. Amor wacht auf und zeigt auf die erste verliebte Person.",al,a=>pick("Jetzt die zweite verliebte Person.",al.filter(x=>x!==a),b=>{W.lov=[a,b];W.lov.forEach(l=>hInfo(l,"Du bist verliebt in "+W.lov.find(y=>y!==l).n+"."));paint({title:T,text:W.loc?"Du hast "+a.n+" und "+b.n+" verliebt. Die beiden erfahren es morgen früh in der Geheimpost.":"Amor zeigt auf "+a.n+" und "+b.n+". Beide öffnen kurz die Augen und erkennen sich.",btns:[{label:"Weiter",cb:wNext}]})}));
+  else if(s==="Seherin")pick("Die Seherin wacht auf und zeigt auf eine Person.",al,x=>paint({title:T,text:(W.p.filter(p=>p.r==="Seherin"&&p.alive).forEach(p=>hInfo(p,x.n+" ist: "+x.r+(x.inf?" (infiziert, jetzt Werwolf)":"")+".")),"")+x.n+" ist: "+x.r+(x.inf?" (infiziert)":"")+"."+(W.loc?"":" (Zeige der Seherin Daumen hoch für Werwolf, sonst Daumen runter.)"),btns:[{label:"Seherin schläft ein",cb:wNext}]}));
   else if(s==="Werwolf")pick("Die Werwölfe wachen auf und einigen sich lautlos auf ein Opfer.",al,x=>{W.v=x;wGirl();wNext()});
   else{const hx=()=>{const b=[];if(W.heal&&W.v&&!W.sv)b.push({label:"Heiltrank einsetzen ("+W.v.n+" retten)",cb:()=>{W.heal=false;W.sv=true;hx()}});if(W.poison)b.push({label:"Gifttrank einsetzen",cb:()=>pick("Wer soll vergiftet werden?",al.filter(x=>x!==W.px),x=>{W.poison=false;W.px=x;hx()})});b.push({label:"Fertig",cb:wNext});wAsk("Hexe",{title:T,text:"Die Hexe wacht auf. Opfer der Wölfe: "+(W.v?W.v.n:"niemand")+(W.sv?" (gerettet)":"")+(W.px?" · vergiftet: "+W.px.n:""),btns:b})};hx()}}
 function wThief(T){const th=W.p.find(p=>p.r==="Dieb"),[c1,c2]=W.center||["Dorfbewohner","Dorfbewohner"],wr=r=>r==="Werwolf"||r==="Urwolf",forced=wr(c1)&&wr(c2);
@@ -265,10 +265,10 @@ function wGirl(){const g=W.p.find(p=>p.r==="Mädchen"&&p.alive);if(!g)return;con
 function wDie(l){const out=[],q=[...l];while(q.length){const x=q.shift();if(!x.alive)continue;x.alive=false;if(W.nk&&W.night===1)x.n1=true;hInfo(x,"Du bist gestorben. Du darfst weiter zuschauen, aber nicht mehr mitreden.");out.push(x);if(x.r==="Jäger")W.h.push(x);if(W.lov.includes(x))q.push(...W.lov.filter(y=>y!==x))}return out}
 function wWin(){const a=wAlive(),wo=a.filter(isWolf).length;if(W.lov.length&&a.length===2&&a.every(x=>W.lov.includes(x))&&wo===1)return"Die Liebenden gewinnen!";if(!wo)return"Das Dorf gewinnt!";if(wo>=a.length-wo)return"Die Werwölfe gewinnen!"}
 function wChain(cb){wSave({ph:"chain",next:cb===wVote?"vote":"night"});if(W.h.length){const j=W.h.shift();W.hn=j.n;return wAsk("Jäger",{title:"Jäger: "+j.n,text:j.n+" ist gestorben und schießt auf eine Person.",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);wSave();paint({title:"Jäger-Schuss",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(cb)}]})}}))})}const w=wWin();w?wEnd(w):cb()}
-function wDay(){wSave({ph:"dawn"});const l=[];if(W.infect&&!W.sv&&W.infect.alive&&!isWolf(W.infect)){W.infect.inf=true;hInfo(W.infect,"Der Urwolf hat dich infiziert. Du bist jetzt ein Werwolf!");W.p.filter(isWolf).forEach(hRole)}if(W.v&&!W.sv&&W.v!==W.prot&&W.v!==W.infect)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;paint({title:"Tag "+W.night,text:o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.",btns:[{label:"Weiter",cb:()=>wChain(wVote)}]})}
+function wDay(){wSave({ph:"dawn"});const l=[],al0=wAlive();if(W.infect&&!W.sv&&W.infect.alive&&!isWolf(W.infect)){W.infect.inf=true;hInfo(W.infect,"Der Urwolf hat dich infiziert. Du bist jetzt ein Werwolf!");W.p.filter(isWolf).forEach(hRole)}if(W.v&&!W.sv&&W.v!==W.prot&&W.v!==W.infect)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;const sh=()=>{const t=o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.";paint({title:"Tag "+W.night,text:t,btns:[{label:"Weiter",cb:()=>wChain(wVote)}]});if(W.loc)wlSay("Alle wachen auf. "+t)};W.loc&&wlNeedPost()?wlPost(al0,sh):sh()}
 function wNx(){W.night++;wNight()}
-function wVote(){wSave({ph:"vote"});W.until=W.disc?Date.now()+W.disc*1000:0;const nx=wNx;wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);wSave({ph:"chain",next:"night"});paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
-function wEnd(t){W.over=true;wDrop(W.code);wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>{const c=W.code;W=null;admStart(c)}},{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
+function wVote(){wSave({ph:"vote"});W.until=W.disc?Date.now()+W.disc*1000:0;const nx=wNx;wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?"+(W.loc?"\nTippt gemeinsam den Namen mit den meisten Stimmen an."+(mayorName()?" Die Stimme von "+mayorName()+" (Bürgermeister) zählt doppelt.":""):""),picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);wSave({ph:"chain",next:"night"});paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
+function wEnd(t){W.over=true;if(W.loc){paint({nr:1,title:t,text:W.p.map(x=>rIco(x.r)+" "+x.n+": "+x.r+(x.inf?" (infiziert)":"")+(x.alive?"":" †")).join("\n"),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>wlStart(wlCfg())},{label:"⚙ Rollen ändern",cb:wlDraw},{label:"🏠 Menü",cb:()=>{W=null;go("hub")}}]});wlSay(t);return}wDrop(W.code);wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>{const c=W.code;W=null;admStart(c)}},{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
 /* ---- Werwolf: Rundenstand speichern, damit der Spielleiter nach Neuladen fortsetzen kann ----
    Gespeichert wird an Schrittgrenzen (Nachtschritt, Morgen, Abstimmung, Jäger-Kette). Nach dem Neuladen beginnt der aktuelle Schritt neu. */
 const WREF=["v","px","prot","lastProt","infect"],WKEEP=["night","heal","poison","show","hn","dev","aid","disc","center","steps","s","sv","infUsed","until","log","chat","paused"];
@@ -292,10 +292,10 @@ const hE=d=>{if(!W||!W.room||!HOSTS[W.code])return;const to=d.to===undefined?nul
     if(d.t==="role")x.role={role:d.role,txt:d.txt,mates:d.mates,n:d.n};else if(d.t==="ask")x.ask={id:d.id,title:d.title,txt:d.txt,opts:d.opts};else if(d.t==="clear")delete x.ask;
     else if(d.t==="info")x.log=[d.txt,...(x.log||[])].slice(0,5);else if(d.t==="stat")x.stat={alive:d.alive,dead:d.dead,ph:d.ph,mayor:d.mayor,paused:d.paused,until:d.until};else if(d.t==="end")x.end={txt:d.txt,roles:d.roles,me:(W.endme||{})[u]};
     ibSet(u,{})})};
-const hInfo=(p,t)=>{if(W&&W.room&&W.dev[p.n])hE({t:"info",to:W.dev[p.n],txt:t,nk:!!(W.nk&&W.night===1)})};
+const hInfo=(p,t)=>{if(W&&W.loc)return wlInfo(p,t);if(W&&W.room&&W.dev[p.n])hE({t:"info",to:W.dev[p.n],txt:t,nk:!!(W.nk&&W.night===1)})};
 function hRole(p){if(W.room&&W.dev[p.n])hE({t:"role",to:W.dev[p.n],n:p.n,role:p.r,txt:WR[p.r],mates:isWolf(p)?W.p.filter(x=>isWolf(x)&&x!==p).map(x=>x.n):[]})}
 function wClr(){const a=W.aw;W.aw=null;if(a&&a.devs.length)hE({t:"clear",to:a.devs})}
-function wAsk(role,v,vote){if(!W.room)return paint(v);
+function wAsk(role,v,vote){if(W.loc&&role!=="*"&&role!=="Jäger"){const k=W.night+":"+W.s;if(W.woke!==k)return wlCall(role,()=>{W.woke=k;paint(v)})}if(!W.room)return paint(v);
   const np=(v.picks||[]).length,opts=[...(v.picks||[]),...(v.btns||[])].map(o=>({label:o.label,cb:()=>{wClr();o.cb()}}));
   const who=role==="*"?W.p.filter(p=>p.alive):role==="Jäger"?W.p.filter(p=>p.n===W.hn):W.p.filter(p=>p.alive&&(role==="Werwolf"?isWolf(p):p.r===role)),devs=who.filter(p=>W.dev[p.n]).map(p=>W.dev[p.n]);
   W.aw={id:++W.aid,v,opts,devs,vote,got:{},all:who.length>0&&who.every(p=>W.dev[p.n])};
@@ -311,7 +311,7 @@ function wStart(){const N=W.p.length,s=Object.values(wc.cnt).reduce((a,c)=>a+c,0
   const D=wc.cnt.Dieb>0?1:0,a=[];for(const r in wc.cnt)if(r!=="Dieb")for(let i=0;i<wc.cnt[r];i++)a.push(r);while(a.length<N-D+(D?2:0))a.push("Dorfbewohner");
   for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
   W.center=D?a.splice(N-1,2):[];if(D){a.push("Dieb");for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
-  W.p.forEach((p,i)=>p.r=a[i]);W.started=true;W.p.forEach(hRole);wNight()}
+  W.p.forEach((p,i)=>p.r=a[i]);W.started=true;W.p.forEach(hRole);W.loc?wlReveal():wNight()}
 const AVS=["🦊","🐸","🐼","🦁","🐙","🦄","🐧","🐲","🤖","👻","🐝","🦉"],COLS=["#e74c3c","#3498db","#2ecc71","#f1c40f","#9b59b6","#e67e22"];
 const chipsEl=ps=>h("div",{},...(ps||[]).map(p=>h("span",{className:"chip",textContent:(p.av||"🙂")+" "+p.n,style:"--c:"+(/^#[0-9a-f]{6}$/i.test(p.col||"")?p.col:"#000")})));
 const POP=typeof HTMLElement.prototype.showPopover==="function";
@@ -494,7 +494,8 @@ function drawHub(){const b=$("hubBody");b.innerHTML="";
   b.append(h("h2",{className:"sect",textContent:"Hauptspiel"}),h("div",{className:"hubg"},card("🎲","Würfelreise","Würfel-Brettspiel online: alle würfeln auf dem Handy, auf 🎯- und 📈-Feldern gibt es Minispiele. Wer zuerst das Ziel 🏰 erreicht, gewinnt.",()=>admCreate("wr",8))));
   b.append(h("h2",{className:"sect",textContent:"An einem Gerät"}),h("div",{className:"hubg"},
     card("🎯","Jeopardy","Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm.",()=>go("jeo")),
-    card("📈","Higher or Lower","Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl.",()=>{HL=null;go("hl")})));
+    card("📈","Higher or Lower","Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl.",()=>{HL=null;go("hl")}),
+    card("🐺","Werwolf","Ohne Spielleiter: Rollen geheim weitergeben, nachts ist das Gerät der Erzähler.",()=>{if(W&&!W.loc&&W.started&&!W.over)return ask("Gerade läuft eine Online-Werwolf-Runde. Beende sie zuerst.",{alert:1});if(!(W&&W.loc&&!W.over))W=null;WSET=true;go("ww")})));
   b.append(h("h2",{className:"sect",textContent:"Online mit Handys"}),h("div",{className:"hubg"},
     card("🛠","Spiel leiten","Lobby für Würfelreise, Jeopardy, Werwolf oder Higher or Lower erstellen und Freunde einladen. Du bist Spielleiter und siehst alles.",()=>admOpen(null)),
     card("🎮","Mitspielen","Mit Einladungscode oder Link einer Lobby beitreten. Rolle und Aktionen erscheinen auf deinem Gerät.",()=>go("pl"))));
@@ -574,7 +575,7 @@ function plJeo(b){const j=IBV.jeo;if(!j)return;const c=h("div",{className:"panel
 function go(s){if(s!=="ww"&&s!=="pl")document.body.classList.remove("wnight","wday");["hub","adm","ww","pl","hl","wr"].forEach(i=>$(i).hidden=i!==s);$("jhead").hidden=s!=="jeo";
   if(s==="jeo"){view("game");jeoUI()}else $("game").hidden=$("editor").hidden=true;
   if(s==="hub")drawHub();if(s==="adm")admDraw();if(s==="pl")plDraw();if(s==="hl")hlDraw();if(s==="wr")wrDraw();
-  if(s==="ww"){if(W&&W.last)paint(W.last);else{go("adm");return}}window.scrollTo(0,0)}
+  if(s==="ww"){if(W&&W.last)paint(W.last);else if(WSET)wlDraw();else{go("adm");return}}window.scrollTo(0,0)}
 const dl=(name,txt)=>{const a=h("a",{href:URL.createObjectURL(new Blob([txt],{type:"application/json"})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 const mb=n=>n==null?"?":(n/1048576).toFixed(1)+" MB";
 async function drawStorage(){const s=await Store.status(),lb=Store.lsGet("-lastbackup",0),e=$("stBox");
@@ -593,7 +594,7 @@ $("rstb").onclick=async()=>{if(!await ask("ALLE lokalen Daten dieser Spielebox l
   if(await ask("Wirklich alles löschen?")){await Store.resetAll();location.hash="";location.reload()}};
 document.querySelectorAll(".cfgb").forEach(b=>{const o=b.onclick;b.onclick=()=>{o&&o();drawStorage()}});
 Store.setStatusHandler(ok=>{if(!ok)toast("⚠ Speichern nicht möglich (Speicher voll oder gesperrt)")});
-window.addEventListener("beforeunload",e=>{if(Object.values(LOBS).some(L=>L.status==="running")||Object.keys(LOBS).length){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(Object.values(LOBS).some(L=>L.status==="running")||Object.keys(LOBS).length||W&&W.loc&&W.started&&!W.over){e.preventDefault();e.returnValue=""}});
 window.addEventListener("online",()=>NETC&&NETST!=="online"&&plJoin(PCODE));
 window.addEventListener("hashchange",()=>{const m=/^#j-([A-Za-z0-9]{4,8})$/.exec(location.hash);if(m){PRE={code:m[1].toUpperCase()};PM.code=PRE.code;go("pl");tryPre()}});
 

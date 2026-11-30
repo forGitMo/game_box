@@ -16,7 +16,7 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 
 - **Handy:** Brett mit lesbaren Kategorien und Wisch-Hinweis, aufgeräumte Knopfleiste mit „⋯ Mehr“-Menü, farbige Hauptknöpfe, Tastaturhinweis.
 - **Lobby:** QR-Code und „Teilen“-Knopf, Verbindungsstatus pro Spieler (🟢/🔴, offline seit …), Vermittler-Status, Code-Feld nimmt auch ganze Links (Großbuchstaben automatisch).
-- **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** lässt sich nicht fortsetzen (Rollen/Abläufe liegen nur im Arbeitsspeicher), die Lobby bleibt aber bestehen.
+- **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** wird ebenfalls fortgesetzt: Rollen, Lebende, Tränke, Liebespaar usw. werden an jeder Schrittgrenze gespeichert. Nach dem Neuladen beginnt der aktuelle Schritt (z. B. Nachtschritt oder Abstimmung) neu; angefangene Stimmen müssen wiederholt werden.
 - **Jeopardy:** Fragetypen Multiple Choice und Schätzfrage (Editor, Spielerantworten auf dem Handy, Auto-Wertung), Fragenpakete (Filme, Musik, Tiere, Sport, Essen, Technik, Multiple Choice, Schätzen), Fragen/Kategorien verschieben und kopieren, Fragensets als Datei exportieren/importieren.
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
@@ -53,7 +53,7 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 2. **Geheimnisse:** Rollen und Antworten werden nur Punkt-zu-Punkt an den jeweiligen Spieler gesendet. Der Spielleiter sieht alles (gewollt). Wer die Rolle seines eigenen Geräts anzeigt, kann sie natürlich weitererzählen.
 3. **Signalisierung ist nötig.** Für Online-Multiplayer braucht WebRTC einen Vermittler. Verwendet wird der kostenlose öffentliche **PeerJS-Cloud-Dienst** (nur zum Verbindungsaufbau) sowie Google-STUN und PeerJS-TURN-Relay. Das sind externe Dienste ohne Garantie. Fällt PeerJS-Cloud aus, hilft nur der manuelle Modus (nur STUN, funktioniert nicht in jedem Netz).
 4. **Netzwerke:** Manche Mobilfunk-/Firmen-/Schul-Netze blockieren WebRTC. Dann klappt die Verbindung evtl. nicht.
-5. **Hostverlust:** Lädt der Spielleiter die Seite neu oder schließt sie, ist die laufende Runde beendet (Lobby und Spielstand sind nur im Arbeitsspeicher). Jeopardy-Fragensets und Ein-Gerät-Stand bleiben gespeichert.
+5. **Hostverlust:** Lädt der Spielleiter die Seite neu oder schließt sie, sind alle Spieler kurz getrennt. Über „Lobby wiederherstellen“ im Hub geht es weiter (Jeopardy-Punkte und Werwolf-Runde werden fortgesetzt, der aktuelle Werwolf-Schritt beginnt neu). Eine Higher-or-Lower-Runde muss neu gestartet werden.
 6. **Profile/Statistiken** gelten nur im jeweiligen Browser, werden nicht synchronisiert. Backup nutzen. Safari kann Daten bei längerer Nichtnutzung löschen. Im Privatmodus gehen Daten verloren.
 7. **Gemeinsamer Speicher:** Alle `*.github.io`-Seiten desselben Kontos teilen sich den Browser-Ursprung; die Schlüssel sind deshalb mit `jeopardy-minecraft-v1` präfixiert.
 8. Daten aus dem alten Claude-Artefakt werden nicht automatisch übernommen. Dort Fragen als Text exportieren („Text erzeugen“) und hier mit „Text laden“ einfügen.
@@ -64,6 +64,6 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 
 ## Entwicklung/Tests
 
-`npm install jsdom fake-indexeddb` und `node tests/run.js` (Mock-Netzwerk für PeerJS: Lobby, Beitritt, Rollen-Geheimhaltung, ganzes Werwolf-Spiel, Kick/Sperre, Wiederverbinden, Buzzer, Statistik, Export/Import). **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
+`npm install jsdom fake-indexeddb` und `node tests/run.js` bis `node tests/run5.js` (Mock-Netzwerk für PeerJS: Lobby, Beitritt, Rollen-Geheimhaltung, ganzes Werwolf-Spiel, Kick/Sperre, Wiederverbinden, Werwolf-Fortsetzen nach Neuladen, Buzzer, Statistik, Export/Import). **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
 
 PeerJS 1.5.5 (MIT), qrcode-generator (MIT) liegt lokal in `js/vendor/`, Schriften (Press Start 2P, VT323; OFL) in `assets/fonts/`.

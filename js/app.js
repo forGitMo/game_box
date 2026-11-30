@@ -219,7 +219,7 @@ function wTools(b){const d=h("details",{className:"panel",style:"margin-top:14px
   const sp=h("select",{});sp.setAttribute("aria-label","Spieler");W.p.forEach((p,i)=>sp.append(h("option",{value:i,textContent:p.n+(p.alive?"":" †")+" ("+p.r+")",selected:i===(W.selP|0)})));sp.onchange=()=>{W.selP=+sp.value};
   const sr=h("select",{});sr.setAttribute("aria-label","Rolle");Object.keys(RI).forEach(r=>sr.append(h("option",{value:r,textContent:rIco(r)+" "+r,selected:r===(W.selR||"Dorfbewohner")})));sr.onchange=()=>{W.selR=sr.value};
   const P=()=>W.p[+sp.value|0];
-  d.append(h("div",{className:"picks"},h("button",{textContent:W.paused?"▶ Fortsetzen":"⏸ Pause",onclick:()=>{W.paused=!W.paused;paint(W.last)}})),
+  d.append(h("div",{className:"picks"},h("button",{textContent:W.paused?"▶ Fortsetzen":"⏸ Pause",onclick:()=>{W.paused=!W.paused;wSave();paint(W.last)}})),
     sp,sr,h("div",{className:"picks"},
       h("button",{textContent:"Rolle ändern",onclick:()=>{wsRole(P(),sr.value)}}),
       h("button",{className:"danger",textContent:"Töten",onclick:()=>wsKill(P())}),
@@ -227,13 +227,13 @@ function wTools(b){const d=h("details",{className:"panel",style:"margin-top:14px
       h("button",{className:"danger",textContent:"Aus Lobby entfernen",onclick:async()=>{const p=P();if(p&&p.uid&&await ask("„"+p.n+"“ entfernen (kann nicht neu beitreten)?"))removeMember(W.code,p.uid,"kick")}})));
   if((W.chat||[]).length)d.append(h("h2",{textContent:"Totenchat"}),h("div",{className:"chat",textContent:W.chat.map(m=>m.n+": "+m.t).join("\n"),style:"white-space:pre-line"}));
   d.append(h("h2",{textContent:"Protokoll"}),h("div",{className:"chat",textContent:(W.log||[]).join("\n"),style:"white-space:pre-line"}));b.append(d)}
-function wsAfter(){const w=wWin();W.h=[];w?wEnd(w):paint(W.last)}
+function wsAfter(){const w=wWin();W.h=[];if(w)return wEnd(w);wSave();paint(W.last)}
 function wsKill(p){if(!p||!p.alive)return;wDie([p]);W.log.unshift("Spielleiter tötet "+p.n);wsAfter()}
-function wsRevive(p){if(!p||p.alive)return;p.alive=true;hInfo(p,"Der Spielleiter hat dich wiederbelebt.");W.log.unshift("Spielleiter belebt "+p.n+" wieder");paint(W.last)}
-function wsRole(p,r){if(!p||!RI[r])return;p.r=r;if(r!=="Werwolf")p.inf=false;hRole(p);W.p.filter(isWolf).forEach(hRole);W.log.unshift("Spielleiter ändert Rolle von "+p.n+" zu "+r);paint(W.last)}
+function wsRevive(p){if(!p||p.alive)return;p.alive=true;hInfo(p,"Der Spielleiter hat dich wiederbelebt.");W.log.unshift("Spielleiter belebt "+p.n+" wieder");wSave();paint(W.last)}
+function wsRole(p,r){if(!p||!RI[r])return;p.r=r;if(r!=="Werwolf")p.inf=false;hRole(p);W.p.filter(isWolf).forEach(hRole);W.log.unshift("Spielleiter ändert Rolle von "+p.n+" zu "+r);wSave();paint(W.last)}
 setInterval(()=>{const e=$("wTimer");if(e&&W&&W.until){const s=Math.max(0,Math.round((W.until-Date.now())/1000));e.textContent="⏳ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+(s===0?" – Zeit um!":"")}},1000);
 function wNight(){W.v=null;W.px=null;W.sv=false;W.steps=[];W.until=0;W.lastProt=W.prot||null;W.prot=null;W.infect=null;if(W.night===1&&W.p.some(x=>x.r==="Dieb"))W.steps.push("Dieb");if(W.night===1&&W.p.some(x=>x.r==="Amor"))W.steps.push("Amor");if(wHas("Beschützer"))W.steps.push("Beschützer");if(wHas("Seherin"))W.steps.push("Seherin");W.steps.push("Werwolf");if(wHas("Urwolf")&&!W.infUsed)W.steps.push("Urwolf");if(wHas("Hexe"))W.steps.push("Hexe");W.s=-1;wNext()}
-function wNext(){W.s++;if(W.s>=W.steps.length)return wDay();const s=W.steps[W.s],al=wAlive(),T="Nacht "+W.night+" · "+s;
+function wNext(){W.s++;if(W.s>=W.steps.length)return wDay();wSave({ph:"night",s:W.s});const s=W.steps[W.s],al=wAlive(),T="Nacht "+W.night+" · "+s;
   const pick=(t,l,f)=>wAsk(s,{title:T,text:t,picks:l.map(x=>({label:x.n,cb:()=>f(x)}))},s==="Werwolf");
   if(s==="Dieb")return wThief(T);if(s==="Beschützer")return pick("Der Beschützer wacht auf und schützt eine Person (nicht dieselbe wie gestern).",al.filter(x=>x!==W.lastProt),x=>{W.prot=x;wNext()});if(s==="Urwolf")return wInfect(T);
   if(s==="Amor")pick("Alle schlafen ein. Amor wacht auf und zeigt auf die erste verliebte Person.",al,a=>pick("Jetzt die zweite verliebte Person.",al.filter(x=>x!==a),b=>{W.lov=[a,b];W.lov.forEach(l=>hInfo(l,"Du bist verliebt in "+W.lov.find(y=>y!==l).n+"."));paint({title:T,text:"Amor zeigt auf "+a.n+" und "+b.n+". Beide öffnen kurz die Augen und erkennen sich.",btns:[{label:"Weiter",cb:wNext}]})}));
@@ -247,10 +247,25 @@ function wInfect(T){if(!W.v)return wNext();wAsk("Urwolf",{title:T,text:"Der Urwo
 function wGirl(){const g=W.p.find(p=>p.r==="Mädchen"&&p.alive);if(!g)return;const ws=wAlive().filter(isWolf),ot=wAlive().filter(x=>!isWolf(x)&&x!==g),pk=l=>l[Math.floor(Math.random()*l.length)];if(!ws.length&&!ot.length)return;const x=(Math.random()<.6&&ws.length)||!ot.length?pk(ws):pk(ot);hInfo(g,"Du spähst durch einen Spalt und erkennst eine Gestalt: "+x.n+". Du bist dir nicht sicher.")}
 function wDie(l){const out=[],q=[...l];while(q.length){const x=q.shift();if(!x.alive)continue;x.alive=false;if(W.nk&&W.night===1)x.n1=true;hInfo(x,"Du bist gestorben. Du darfst weiter zuschauen, aber nicht mehr mitreden.");out.push(x);if(x.r==="Jäger")W.h.push(x);if(W.lov.includes(x))q.push(...W.lov.filter(y=>y!==x))}return out}
 function wWin(){const a=wAlive(),wo=a.filter(isWolf).length;if(W.lov.length&&a.length===2&&a.every(x=>W.lov.includes(x))&&wo===1)return"Die Liebenden gewinnen!";if(!wo)return"Das Dorf gewinnt!";if(wo>=a.length-wo)return"Die Werwölfe gewinnen!"}
-function wChain(cb){if(W.h.length){const j=W.h.shift();W.hn=j.n;return wAsk("Jäger",{title:"Jäger: "+j.n,text:j.n+" ist gestorben und schießt auf eine Person.",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);paint({title:"Jäger-Schuss",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(cb)}]})}}))})}const w=wWin();w?wEnd(w):cb()}
-function wDay(){const l=[];if(W.infect&&!W.sv&&W.infect.alive&&!isWolf(W.infect)){W.infect.inf=true;hInfo(W.infect,"Der Urwolf hat dich infiziert. Du bist jetzt ein Werwolf!");W.p.filter(isWolf).forEach(hRole)}if(W.v&&!W.sv&&W.v!==W.prot&&W.v!==W.infect)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;paint({title:"Tag "+W.night,text:o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.",btns:[{label:"Weiter",cb:()=>wChain(wVote)}]})}
-function wVote(){W.until=W.disc?Date.now()+W.disc*1000:0;const nx=()=>{W.night++;wNight()};wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
-function wEnd(t){W.over=true;wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>{const c=W.code;W=null;admStart(c)}},{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
+function wChain(cb){wSave({ph:"chain",next:cb===wVote?"vote":"night"});if(W.h.length){const j=W.h.shift();W.hn=j.n;return wAsk("Jäger",{title:"Jäger: "+j.n,text:j.n+" ist gestorben und schießt auf eine Person.",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);wSave();paint({title:"Jäger-Schuss",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(cb)}]})}}))})}const w=wWin();w?wEnd(w):cb()}
+function wDay(){wSave({ph:"dawn"});const l=[];if(W.infect&&!W.sv&&W.infect.alive&&!isWolf(W.infect)){W.infect.inf=true;hInfo(W.infect,"Der Urwolf hat dich infiziert. Du bist jetzt ein Werwolf!");W.p.filter(isWolf).forEach(hRole)}if(W.v&&!W.sv&&W.v!==W.prot&&W.v!==W.infect)l.push(W.v);if(W.px&&!l.includes(W.px))l.push(W.px);W.nk=1;const o=wDie(l);W.nk=0;paint({title:"Tag "+W.night,text:o.length?"Diese Nacht gestorben: "+o.map(x=>x.n+" ("+x.r+")").join(", "):"Diese Nacht ist niemand gestorben.",btns:[{label:"Weiter",cb:()=>wChain(wVote)}]})}
+function wNx(){W.night++;wNight()}
+function wVote(){wSave({ph:"vote"});W.until=W.disc?Date.now()+W.disc*1000:0;const nx=wNx;wAsk("*",{title:"Tag "+W.night+" · Abstimmung",text:"Das Dorf diskutiert und stimmt ab. Wer wird gehenkt?",picks:wAlive().map(x=>({label:x.n,cb:()=>{const o=wDie([x]);wSave({ph:"chain",next:"night"});paint({title:"Das Dorf entscheidet",text:o.map(y=>y.n+" ("+y.r+")").join(", ")+" stirbt.",btns:[{label:"Weiter",cb:()=>wChain(nx)}]})}})),btns:[{label:"Niemand",cb:nx}]},true)}
+function wEnd(t){W.over=true;wDrop(W.code);wwStats(t);if(W.room)hE({t:"end",txt:t,roles:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †"))});paint({nr:1,title:t,text:W.p.map(x=>x.n+": "+x.r+(x.alive?"":" †")).join(" · "),btns:[{label:"🔁 Neue Runde (gleiche Spieler)",cb:()=>{const c=W.code;W=null;admStart(c)}},{label:"Zur Lobby",cb:()=>{const c=W.code;W=null;admOpen(c)}}]})}
+/* ---- Werwolf: Rundenstand speichern, damit der Spielleiter nach Neuladen fortsetzen kann ----
+   Gespeichert wird an Schrittgrenzen (Nachtschritt, Morgen, Abstimmung, Jäger-Kette). Nach dem Neuladen beginnt der aktuelle Schritt neu. */
+const WREF=["v","px","prot","lastProt","infect"],WKEEP=["night","heal","poison","show","hn","dev","aid","disc","center","steps","s","sv","infUsed","until","log","chat","paused"];
+function wSave(ck){if(!W||!W.room||!W.started||W.over)return;if(ck)W.ck=ck;if(!W.ck)return;const ix=x=>x?W.p.indexOf(x):-1,
+  o={ck:W.ck,p:W.p.map(p=>({n:p.n,uid:p.uid,r:p.r,alive:p.alive,av:p.av,col:p.col,inf:!!p.inf,n1:!!p.n1})),lov:(W.lov||[]).map(ix),h:(W.h||[]).map(ix)};
+  WREF.forEach(k=>o[k]=ix(W[k]));WKEEP.forEach(k=>o[k]=W[k]);const a=Store.lsGet("-wwsave",{});a[W.code]=o;Store.lsSet("-wwsave",a)}
+function wDrop(c){const a=Store.lsGet("-wwsave",{});if(a[c]){delete a[c];Store.lsSet("-wwsave",a)}}
+function wLoad(o,c){const p=o.p.map(x=>Object.assign({},x)),at=i=>i>=0&&p[i]||null;W={p,room:true,started:true,code:c,i:0,ck:o.ck};
+  WKEEP.forEach(k=>{if(o[k]!==undefined)W[k]=o[k]});WREF.forEach(k=>W[k]=at(o[k]));W.lov=(o.lov||[]).map(at).filter(Boolean);W.h=(o.h||[]).map(at).filter(Boolean);
+  W.dev=W.dev||{};W.log=W.log||[];W.steps=W.steps||[];W.aid=W.aid|0}
+function wResume(){const ck=W.ck,nt=ck.ph==="night",st=nt?W.steps[ck.s]:ck.ph==="dawn"?"Morgen":ck.ph==="vote"?"Abstimmung":"Jäger/Weiter";
+  W.p.forEach(hRole);W.p.filter(x=>!x.alive&&x.uid).forEach(x=>ibSet(x.uid,{chat:W.chat||[]}));W.log.unshift("Runde nach Neuladen wiederhergestellt");
+  const run=()=>{if(nt){W.s=(ck.s|0)-1;wNext()}else if(ck.ph==="dawn")wDay();else if(ck.ph==="vote")wVote();else wChain(ck.next==="vote"?wVote:wNx)};
+  paint({title:(nt?"Nacht ":"Tag ")+W.night+" · wiederhergestellt",text:"Die Werwolf-Runde wurde nach dem Neuladen wiederhergestellt. Rollen, Lebende und Tränke sind wie vorher.\nWeiter geht es mit: "+st+". Dieser Schritt beginnt neu, angefangene Stimmen müssen wiederholt werden.",btns:[{label:"Weiter",cb:run}]})}
 const hE=d=>{if(!W||!W.room||!HOSTS[W.code])return;const to=d.to===undefined?null:[].concat(d.to),tg=to||W.p.map(p=>W.dev[p.n]).filter(Boolean);
   tg.forEach(u=>{const x=IBX[u]=IBX[u]||{};
     if(d.t==="role")x.role={role:d.role,txt:d.txt,mates:d.mates,n:d.n};else if(d.t==="ask")x.ask={id:d.id,title:d.title,txt:d.txt,opts:d.opts};else if(d.t==="clear")delete x.ask;
@@ -326,7 +341,10 @@ async function restoreHost(code){const s=Store.lsGet("-hostsave",{})[code];if(!s
   if(!H)return ask("Der Code ist noch belegt (alte Verbindung). Warte etwa eine Minute und versuche es erneut.",{alert:1});
   HOSTS[code]=H;LOBS[code]=Object.assign({},s,{status:"open"});
   if(s.status==="running"&&s.game==="jeo"&&restore()&&teams.some(t=>(t.uids||[]).length)){JL={code,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>(t.uids||[]).forEach(u=>JL.teamOf[u]=i));LOBS[code].status="running";drawBoard();drawTeams()}
-  Object.keys(s.members||{}).forEach(u=>{IBX[u]={};UCODE[u]=code;OFF.add(u);LAST[u]=Date.now()});ibLobby(code);admOpen(code);toast("Lobby wiederhergestellt – Spieler verbinden sich automatisch neu"+(s.status==="running"&&s.game==="ww"?". Die Werwolf-Runde muss neu gestartet werden.":"."))}
+  const ws=s.status==="running"&&s.game==="ww"?Store.lsGet("-wwsave",{})[code]:null,wok=!!(ws&&ws.ck&&Array.isArray(ws.p));if(wok)LOBS[code].status="running";else if(s.game==="ww")wDrop(code);
+  Object.keys(s.members||{}).forEach(u=>{IBX[u]={};UCODE[u]=code;OFF.add(u);LAST[u]=Date.now()});ibLobby(code);
+  if(wok){wLoad(ws,code);wResume();go("ww")}else admOpen(code);
+  toast("Lobby wiederhergestellt – Spieler verbinden sich automatisch neu"+(wok?". Die Werwolf-Runde geht weiter.":s.status==="running"&&s.game==="ww"?". Die Werwolf-Runde muss neu gestartet werden.":"."))}
 function ibLobby(c){const L=LOBS[c];if(!L)return;hostSave();Object.keys(L.members||{}).forEach(u=>ibSet(u,{lob:baseOf(c)}))}
 function lbUpd(c,fn){if(!LOBS[c])return;fn(LOBS[c]);ibLobby(c);if(!$("adm").hidden)admDraw()}
 const setStatus=(c,st)=>lbUpd(c,x=>{x.status=st});
@@ -348,7 +366,7 @@ function onJoin(code,uid,d){const L=LOBS[code],no=m=>{IBX[uid]={lob:null,msg:m};
   L.members[uid]={n,av:AVS.includes(d.av)?d.av:"🙂",col:COLS.includes(d.col)?d.col:"#3498db"};IBX[uid]={};ibLobby(code);if(!$("adm").hidden)admDraw()}
 function removeMember(c,u,why){const L=LOBS[c];if(!L||!L.members||!L.members[u])return;if(HL&&HL.code===c)hlDrop(u);delete L.members[u];if(why==="kick")L.banned=[...(L.banned||[]),u];
   IBX[u]={lob:null,msg:why==="kick"?"Du wurdest vom Spielleiter entfernt.":"Du hast die Lobby verlassen."};ibSet(u,{});if(why==="kick")setTimeout(()=>{HOSTS[c]&&HOSTS[c].kick(u)},500);
-  if(W&&W.code===c&&W.started&&!W.over){const p=W.p.find(x=>x.uid===u);if(p){p.alive=false;delete W.dev[p.n];if(W.aw)W.aw.devs=W.aw.devs.filter(x=>x!==u);if(W.last)paint(W.last)}}
+  if(W&&W.code===c&&W.started&&!W.over){const p=W.p.find(x=>x.uid===u);if(p){p.alive=false;delete W.dev[p.n];if(W.aw)W.aw.devs=W.aw.devs.filter(x=>x!==u);wSave();if(W.last)paint(W.last)}}
   if(JL&&JL.code===c){const ti=JL.teamOf[u];if(ti!=null){teams[ti].uids=(teams[ti].uids||[]).filter(x=>x!==u);delete JL.teamOf[u];drawTeams()}}
   ibLobby(c);if(!$("adm").hidden)admDraw()}
 function onAct(uid,code,d){
@@ -437,15 +455,15 @@ async function admStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});
     JL={code:c,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>t.uids.forEach(u=>JL.teamOf[u]=i));
     uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});newRound();setStatus(c,"running");go("jeo");drawTeams();jSync()}}
 async function admReset(c){if(!await ask("Spiel in dieser Lobby zurücksetzen? Alle Spielstände dieser Runde gehen verloren."))return;
-  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
+  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;wDrop(c);if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null};ibSet(u,{});setTimeout(()=>{IBX[u]={lob:baseOf(c)};sendState(u)},80)});setStatus(c,"open")}
 async function admClose(c){if(!await ask("Lobby „"+c+"“ schließen? Alle Spieler werden entfernt."))return;
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null,msg:"Die Lobby wurde vom Spielleiter geschlossen."};ibSet(u,{})});
   const H=HOSTS[c];setTimeout(()=>{H&&H.close()},600);delete HOSTS[c];
-  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
+  if(HL&&HL.code===c)HL=null;if(W&&W.code===c)W=null;wDrop(c);if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
 function drawHub(){const b=$("hubBody");b.innerHTML="";
   const hs=Store.lsGet("-hostsave",{}),old=Object.keys(hs).filter(c=>!LOBS[c]);
-  old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?" Die Werwolf-Runde muss neu gestartet werden.":"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];Store.lsSet("-hostsave",o);drawHub()}})))));
+  old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?(Store.lsGet("-wwsave",{})[c]?" Die laufende Werwolf-Runde wird fortgesetzt.":" Die Werwolf-Runde muss neu gestartet werden."):"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];wDrop(c);Store.lsSet("-hostsave",o);drawHub()}})))));
   b.append(h("div",{className:"hubg"},
     h("button",{className:"gcard",onclick:()=>go("jeo")},"🎯 Jeopardy (ein Gerät)",h("small",{textContent:"Quiz mit Kategorien, Teams, Timer und Finale an einem Bildschirm."})),
     h("button",{className:"gcard",onclick:()=>{HL=null;go("hl")}},"📈 Higher or Lower (ein Gerät)",h("small",{textContent:"Zahlenstrahl: Karten einsortieren, 3 Leben pro Team, Punkte pro Strahl."})),

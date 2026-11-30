@@ -1,11 +1,11 @@
 # Spielebox (GitHub Pages, ohne Backend)
 
-Jeopardy und Werwolf im Minecraft-Stil. Reine statische Website: HTML, CSS, JavaScript. Kein eigener Server, kein Supabase/Firebase.
+Jeopardy, Werwolf und Higher or Lower im Minecraft-Stil. Reine statische Website: HTML, CSS, JavaScript. Kein eigener Server, kein Supabase/Firebase.
 
 ## Veröffentlichen auf GitHub Pages (das musst du selbst tun)
 
 1. Auf github.com einloggen → **New repository** → Name z. B. `spielebox`. Bei GitHub Free muss das Repository **Public** sein.
-2. **Add file → Upload files**: den **Inhalt** dieses Ordners hochziehen (`index.html`, `css/`, `js/`, `assets/`, `.nojekyll`, `README.md`). `index.html` muss direkt im Hauptverzeichnis liegen. Mit **Commit changes** bestätigen.
+2. **Add file → Upload files**: den **Inhalt** dieses Ordners hochziehen (`index.html`, `css/`, `js/`, `assets/`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`; `tests/` wird für die Seite nicht gebraucht). `index.html` muss direkt im Hauptverzeichnis liegen. Mit **Commit changes** bestätigen.
 3. **Settings → Pages**: unter *Build and deployment* → *Source*: **Deploy from a branch**, Branch **main**, Ordner **/ (root)** → **Save**.
 4. Nach 1–2 Minuten erscheint oben die Adresse `https://DEINNAME.github.io/spielebox/`. Diesen Link testen.
 5. Updates: Dateien erneut hochladen (überschreiben). Alle Pfade sind relativ, die Seite läuft auch in einem Unterordner.
@@ -19,6 +19,7 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 - **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** wird ebenfalls fortgesetzt: Rollen, Lebende, Tränke, Liebespaar usw. werden an jeder Schrittgrenze gespeichert. Nach dem Neuladen beginnt der aktuelle Schritt (z. B. Nachtschritt oder Abstimmung) neu; angefangene Stimmen müssen wiederholt werden.
 - **Jeopardy:** Fragetypen Multiple Choice und Schätzfrage (Editor, Spielerantworten auf dem Handy, Auto-Wertung), Fragenpakete (Filme, Musik, Tiere, Sport, Essen, Technik, Multiple Choice, Schätzen), Fragen/Kategorien verschieben und kopieren, Fragensets als Datei exportieren/importieren.
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
+- **Higher or Lower (Zahlenstrahl):** neues Spiel für ein Gerät oder die Online-Lobby. Wörter per Drag & Drop auf einem Zahlenstrahl einsortieren, 3 Leben pro Strahl, steigende Punkte pro Strahl, eigene Listen. Details im Abschnitt unten.
 - **Installierbar/Offline:** als App zum Startbildschirm hinzufügbar (PWA). Die Seite lädt neue Versionen zuerst aus dem Netz und fällt ohne Netz auf den Cache zurück. Online-Spiele brauchen weiterhin Internet.
 
 ## Higher or Lower (Zahlenstrahl)
@@ -64,6 +65,14 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 
 ## Entwicklung/Tests
 
-`npm install jsdom fake-indexeddb` und `node tests/run.js` bis `node tests/run5.js` (Mock-Netzwerk für PeerJS: Lobby, Beitritt, Rollen-Geheimhaltung, ganzes Werwolf-Spiel, Kick/Sperre, Wiederverbinden, Werwolf-Fortsetzen nach Neuladen, Buzzer, Statistik, Export/Import). **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
+`npm install jsdom fake-indexeddb`, dann die Testskripte einzeln starten (alle nutzen `tests/harness.js` mit Mock-Netzwerk für PeerJS):
+
+- `node tests/run.js`: Lobby, Beitritt, Rollen-Geheimhaltung, ganzes Werwolf-Spiel, Kick/Sperre, Wiederverbinden, Buzzer, Statistik, Export/Import.
+- `node tests/run2.js`: neue Werwolf-Rollen, ganze Runden damit, „Neue Runde“ mit denselben Spielern.
+- `node tests/run3.js`: Jeopardy-Punkte-Regel (halber Abzug, Klauen mit halben Punkten).
+- `node tests/run4.js`: Higher or Lower an einem Gerät (Start-Karte, Leben, falsche Karte bleibt verdeckt, Punkte pro Strahl, Endstand) und online (nur der Spieler am Zug darf ziehen, Werte werden nicht vorab gesendet).
+- `node tests/run5.js`: Werwolf-Runde nach Neuladen des Spielleiters fortsetzen (in der Nacht und während der Abstimmung).
+
+**Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
 
 PeerJS 1.5.5 (MIT), qrcode-generator (MIT) liegt lokal in `js/vendor/`, Schriften (Press Start 2P, VT323; OFL) in `assets/fonts/`.

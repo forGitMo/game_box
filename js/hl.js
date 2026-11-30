@@ -1,10 +1,10 @@
 /* ===== Higher or Lower als Zahlenstrahl: Karten richtig einsortieren, 3 Leben pro Team ===== */
 const HL_BUILTIN={
- "Städte (Einwohner)":{unit:"Einwohner",items:[["Berlin",3750000],["Hamburg",1890000],["München",1510000],["Köln",1090000],["Frankfurt am Main",770000],["Stuttgart",630000],["Leipzig",620000],["Dresden",560000],["Wien",2000000],["Zürich",440000],["Paris",2100000],["London",8800000],["Madrid",3300000],["Rom",2800000],["New York",8300000],["Tokio",14000000],["Istanbul",15500000]]},
+ "Städte (Einwohner)":{unit:"Einwohner",items:[["Berlin",3750000],["Hamburg",1890000],["München",1510000],["Köln",1020000],["Frankfurt am Main",770000],["Stuttgart",630000],["Leipzig",620000],["Dresden",560000],["Wien",2000000],["Zürich",440000],["Paris",2100000],["London",8800000],["Madrid",3300000],["Rom",2800000],["New York",8300000],["Tokio",14000000],["Istanbul",15500000]]},
  "Berge (Höhe in m)":{unit:"m",items:[["Brocken",1141],["Großer Arber",1456],["Feldberg (Schwarzwald)",1493],["Watzmann",2713],["Zugspitze",2962],["Mount Fuji",3776],["Großglockner",3798],["Matterhorn",4478],["Mont Blanc",4806],["Elbrus",5642],["Kilimandscharo",5895],["Denali",6190],["Aconcagua",6961],["Mount Everest",8849]]},
  "Länder (Fläche in km²)":{unit:"km²",items:[["Schweiz",41300],["Österreich",83900],["Island",103000],["Italien",301300],["Deutschland",357600],["Spanien",506000],["Frankreich",551700],["Indien",3287000],["Australien",7692000],["Brasilien",8516000],["China",9597000],["USA",9834000],["Kanada",9985000],["Russland",17098000]]},
- "Flüsse (Länge in km)":{unit:"km",items:[["Themse",346],["Neckar",367],["Inn",517],["Mosel",545],["Weser",452],["Main",524],["Seine",777],["Oder",854],["Elbe",1094],["Rhein",1230],["Donau",2850],["Wolga",3530],["Jangtse",6300],["Amazonas",6400],["Nil",6650]]},
- "Tiere (Höchstgeschwindigkeit, ca. km/h)":{unit:"km/h",items:[["Elefant",40],["Hase",70],["Pferd",70],["Usain Bolt",44],["Hauskatze",48],["Giraffe",55],["Grizzlybär",56],["Strauß",70],["Löwe",80],["Gepard",110],["Wanderfalke (Sturzflug)",320]]}
+ "Flüsse (Länge in km)":{unit:"km",items:[["Themse",346],["Neckar",362],["Inn",517],["Mosel",545],["Weser",452],["Main",524],["Seine",777],["Oder",854],["Elbe",1094],["Rhein",1230],["Donau",2850],["Wolga",3530],["Jangtse",6300],["Mekong",4350],["Nil",6650]]},
+ "Tiere (Höchstgeschwindigkeit, ca. km/h)":{unit:"km/h",items:[["Elefant",40],["Feldhase",72],["Pferd (Quarter Horse, Sprint)",88],["Usain Bolt",44],["Hauskatze",48],["Giraffe",55],["Grizzlybär",56],["Strauß",70],["Löwe",80],["Gepard",110],["Wanderfalke (Sturzflug)",320]]}
 };
 const HLSETS=()=>Object.assign({},HL_BUILTIN,Store.lsGet("-hlsets",{}));
 const LIVES=3,hearts=n=>"❤️".repeat(Math.max(0,n))+"🖤".repeat(Math.max(0,LIVES-n));

@@ -16,7 +16,7 @@ Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8
 
 - **Handy:** Brett mit lesbaren Kategorien und Wisch-Hinweis, aufgeräumte Knopfleiste mit „⋯ Mehr“-Menü, farbige Hauptknöpfe, Tastaturhinweis.
 - **Lobby:** QR-Code und „Teilen“-Knopf, Verbindungsstatus pro Spieler (🟢/🔴, offline seit …), Vermittler-Status, Code-Feld nimmt auch ganze Links (Großbuchstaben automatisch).
-- **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** wird ebenfalls fortgesetzt: Rollen, Lebende, Tränke, Liebespaar usw. werden an jeder Schrittgrenze gespeichert. Nach dem Neuladen beginnt der aktuelle Schritt (z. B. Nachtschritt oder Abstimmung) neu; angefangene Stimmen müssen wiederholt werden.
+- **Wiederherstellung:** Lädt der Spielleiter die Seite neu, bietet der Hub „Lobby wiederherstellen“ an (Spieler, Einstellungen, Jeopardy-Teams/Punkte). Spieler verbinden sich automatisch neu. Eine laufende **Werwolf-Runde** wird ebenfalls fortgesetzt: Rollen, Lebende, Tränke, Liebespaar usw. werden an jeder Schrittgrenze gespeichert. Nach dem Neuladen beginnt der aktuelle Schritt (z. B. Nachtschritt oder Abstimmung) neu; angefangene Stimmen müssen wiederholt werden. Eine laufende **Würfelreise** und **Higher or Lower**-Runde gehen genau an der Stelle weiter, an der sie waren (Positionen, Zug, laufendes Minispiel mit bereits gesendeten Antworten bzw. Zahlenstrahl, Leben und Punkte).
 - **Jeopardy:** Fragetypen Multiple Choice und Schätzfrage (Editor, Spielerantworten auf dem Handy, Auto-Wertung), Fragenpakete (Filme, Musik, Tiere, Sport, Essen, Technik, Multiple Choice, Schätzen), Fragen/Kategorien verschieben und kopieren, Fragensets als Datei exportieren/importieren.
 - **Werwolf:** neue Rollen Beschützer, Mädchen, Bürgermeister (doppelte Stimme), Urwolf, Dieb; Diskussions-Timer; Totenchat; Tag/Nacht-Look mit Rollenkarten; Spielleiter-Werkzeuge (Pause, Rolle ändern, töten, wiederbeleben, entfernen, Protokoll, „wartet auf …“); „Neue Runde“ mit denselben Spielern.
 - **Higher or Lower (Zahlenstrahl):** neues Spiel für ein Gerät oder die Online-Lobby. Wörter per Drag & Drop auf einem Zahlenstrahl einsortieren, 3 Leben pro Strahl, steigende Punkte pro Strahl, eigene Listen. Details im Abschnitt unten.
@@ -29,7 +29,7 @@ Würfel-Brettspiel für die Online-Lobby (2 bis 8 Spieler empfohlen). Hub → **
 - **Brett:** 42 Felder als Schlangenpfad von 🏁 Start bis 🏰 Ziel durch Wiese, Wald, Höhle und Berg. Wer zuerst das Ziel erreicht, gewinnt (keine exakte Augenzahl nötig). Kommen mehrere gleichzeitig an, teilen sie sich den Sieg.
 - **Felder:** 🎯 Quiz und 📈 Zahlenstrahl (Minispiel für alle), 🐺 Wolf (der Spieler schickt jemanden 3 Felder zurück; ohne Wahl trifft es den Führenden), ⏩ +3, ⏪ −3, 🌀 Abkürzung, 🎲 nochmal würfeln. Felder, auf die man durch eine Feldwirkung oder ein Minispiel kommt, lösen nichts weiter aus.
 - **Minispiele:** eine Runde = eine Frage, 25 Sekunden. Richtig = 2 Felder vor, wer auf dem Feld steht, bekommt +1 extra. 🎯 nimmt eine Frage aus dem gewählten Jeopardy-Set und allen Fragenpaketen (ohne Bild/Audio): Multiple Choice und Schätzfragen (am nächsten dran gewinnt) werden automatisch gewertet, bei freien Antworten tippt der Spielleiter an, wer richtig lag. 📈 zeigt eine Karte mit Wert aus den Higher-or-Lower-Listen und fragt, ob eine zweite höher oder niedriger ist; der Wert wird erst nach dem Aufdecken gesendet.
-- Ist ein Spieler offline, kann der Spielleiter für ihn würfeln. Wer die Lobby verlässt, wird aus der Reise entfernt. Eine laufende Reise übersteht das Neuladen des Spielleiters noch nicht.
+- Ist ein Spieler offline, kann der Spielleiter für ihn würfeln. Wer die Lobby verlässt, wird aus der Reise entfernt. Lädt der Spielleiter neu, geht die Reise nach „Lobby wiederherstellen“ an derselben Stelle weiter.
 
 ## Higher or Lower (Zahlenstrahl)
 
@@ -63,7 +63,7 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 2. **Geheimnisse:** Rollen und Antworten werden nur Punkt-zu-Punkt an den jeweiligen Spieler gesendet. Der Spielleiter sieht alles (gewollt). Wer die Rolle seines eigenen Geräts anzeigt, kann sie natürlich weitererzählen.
 3. **Signalisierung ist nötig.** Für Online-Multiplayer braucht WebRTC einen Vermittler. Verwendet wird der kostenlose öffentliche **PeerJS-Cloud-Dienst** (nur zum Verbindungsaufbau) sowie Google-STUN und PeerJS-TURN-Relay. Das sind externe Dienste ohne Garantie. Fällt PeerJS-Cloud aus, hilft nur der manuelle Modus (nur STUN, funktioniert nicht in jedem Netz).
 4. **Netzwerke:** Manche Mobilfunk-/Firmen-/Schul-Netze blockieren WebRTC. Dann klappt die Verbindung evtl. nicht.
-5. **Hostverlust:** Lädt der Spielleiter die Seite neu oder schließt sie, sind alle Spieler kurz getrennt. Über „Lobby wiederherstellen“ im Hub geht es weiter (Jeopardy-Punkte und Werwolf-Runde werden fortgesetzt, der aktuelle Werwolf-Schritt beginnt neu). Eine Higher-or-Lower-Runde muss neu gestartet werden.
+5. **Hostverlust:** Lädt der Spielleiter die Seite neu oder schließt sie, sind alle Spieler kurz getrennt. Über „Lobby wiederherstellen“ im Hub geht es weiter (Jeopardy-Punkte und Werwolf-Runde werden fortgesetzt, der aktuelle Werwolf-Schritt beginnt neu; Würfelreise und Higher or Lower laufen an derselben Stelle weiter).
 6. **Profile/Statistiken** gelten nur im jeweiligen Browser, werden nicht synchronisiert. Backup nutzen. Safari kann Daten bei längerer Nichtnutzung löschen. Im Privatmodus gehen Daten verloren.
 7. **Gemeinsamer Speicher:** Alle `*.github.io`-Seiten desselben Kontos teilen sich den Browser-Ursprung; die Schlüssel sind deshalb mit `jeopardy-minecraft-v1` präfixiert.
 8. Daten aus dem alten Claude-Artefakt werden nicht automatisch übernommen. Dort Fragen als Text exportieren („Text erzeugen“) und hier mit „Text laden“ einfügen.
@@ -84,6 +84,7 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 - `node tests/run5.js`: Werwolf-Runde nach Neuladen des Spielleiters fortsetzen (in der Nacht und während der Abstimmung).
 - `node tests/run6.js`: Ratelimiting und Eingabeprüfungen (Nachrichtenflut, zu große Nachrichten, Anmeldefrist, Namen/Chat bereinigen, Fragenset-, Backup- und TURN-Eingaben prüfen).
 - `node tests/run7.js`: Würfelreise (Brett, Würfeln nur durch den Spieler am Zug, alle Feldwirkungen, Wolf, Quiz/Schätzfrage/freie Antwort, Zahlenstrahl, Lösung nicht vorab gesendet, Ziel, Statistik, Spieler verlässt das Spiel).
+- `node tests/run8.js`: Würfelreise und Higher or Lower nach Neuladen des Spielleiters fortsetzen (während Minispiel, Würfeln, Zug und Auflösung; Spielende und Zurücksetzen löschen den Spielstand).
 
 **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
 

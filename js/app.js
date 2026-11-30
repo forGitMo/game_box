@@ -276,6 +276,10 @@ function wSave(ck){if(!W||!W.room||!W.started||W.over)return;if(ck)W.ck=ck;if(!W
   o={ck:W.ck,p:W.p.map(p=>({n:p.n,uid:p.uid,r:p.r,alive:p.alive,av:p.av,col:p.col,inf:!!p.inf,n1:!!p.n1})),lov:(W.lov||[]).map(ix),h:(W.h||[]).map(ix)};
   WREF.forEach(k=>o[k]=ix(W[k]));WKEEP.forEach(k=>o[k]=W[k]);const a=Store.lsGet("-wwsave",{});a[W.code]=o;Store.lsSet("-wwsave",a)}
 function wDrop(c){const a=Store.lsGet("-wwsave",{});if(a[c]){delete a[c];Store.lsSet("-wwsave",a)}}
+/* Würfelreise und Higher or Lower: Spielstand pro Lobby in -gsave, damit der Spielleiter nach Neuladen fortsetzen kann */
+function gSave(c,g,o){const a=Store.lsGet("-gsave",{});a[c]={g,s:o};Store.lsSet("-gsave",a)}
+function gLoad(c,g){const x=Store.lsGet("-gsave",{})[c];return x&&x.g===g&&x.s&&typeof x.s==="object"?x.s:null}
+function gDrop(c){const a=Store.lsGet("-gsave",{});if(a[c]){delete a[c];Store.lsSet("-gsave",a)}}
 function wLoad(o,c){const p=o.p.map(x=>Object.assign({},x)),at=i=>i>=0&&p[i]||null;W={p,room:true,started:true,code:c,i:0,ck:o.ck};
   WKEEP.forEach(k=>{if(o[k]!==undefined)W[k]=o[k]});WREF.forEach(k=>W[k]=at(o[k]));W.lov=(o.lov||[]).map(at).filter(Boolean);W.h=(o.h||[]).map(at).filter(Boolean);
   W.dev=W.dev||{};W.log=W.log||[];W.steps=W.steps||[];W.aid=W.aid|0}
@@ -359,9 +363,10 @@ async function restoreHost(code){const s=Store.lsGet("-hostsave",{})[code];if(!s
   HOSTS[code]=H;LOBS[code]=Object.assign({},s,{status:"open"});
   if(s.status==="running"&&s.game==="jeo"&&restore()&&teams.some(t=>(t.uids||[]).length)){JL={code,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>(t.uids||[]).forEach(u=>JL.teamOf[u]=i));LOBS[code].status="running";drawBoard();drawTeams()}
   const ws=s.status==="running"&&s.game==="ww"?Store.lsGet("-wwsave",{})[code]:null,wok=!!(ws&&ws.ck&&Array.isArray(ws.p));if(wok)LOBS[code].status="running";else if(s.game==="ww")wDrop(code);
+  const gx=s.game==="wr"||s.game==="hl",gs=gx&&s.status==="running"?gLoad(code,s.game):null,gok=!!gs&&(s.game==="wr"?wrValid(gs):zsValid(gs));if(gok)LOBS[code].status="running";else if(gx)gDrop(code);
   Object.keys(s.members||{}).forEach(u=>{IBX[u]={};UCODE[u]=code;OFF.add(u);LAST[u]=Date.now()});ibLobby(code);
-  if(wok){wLoad(ws,code);wResume();go("ww")}else admOpen(code);
-  toast("Lobby wiederhergestellt – Spieler verbinden sich automatisch neu"+(wok?". Die Werwolf-Runde geht weiter.":s.status==="running"&&s.game==="ww"?". Die Werwolf-Runde muss neu gestartet werden.":"."))}
+  if(wok){wLoad(ws,code);wResume();go("ww")}else if(gok){s.game==="wr"?wrResume(gs):zsResume(gs);go(s.game)}else admOpen(code);
+  toast("Lobby wiederhergestellt – Spieler verbinden sich automatisch neu"+(wok||gok?". Die "+GN[s.game]+"-Runde geht weiter.":s.status==="running"&&s.game!=="jeo"?". Die "+GN[s.game]+"-Runde muss neu gestartet werden.":"."))}
 function ibLobby(c){const L=LOBS[c];if(!L)return;hostSave();Object.keys(L.members||{}).forEach(u=>ibSet(u,{lob:baseOf(c)}))}
 function lbUpd(c,fn){if(!LOBS[c])return;fn(LOBS[c]);ibLobby(c);if(!$("adm").hidden)admDraw()}
 const setStatus=(c,st)=>lbUpd(c,x=>{x.status=st});
@@ -476,15 +481,15 @@ async function admStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});
     JL={code:c,teamOf:{},hit:new Set(),fin:new Set(),cid:0,last:{ph:"idle"},buzz:[],open:false};teams.forEach((t,i)=>t.uids.forEach(u=>JL.teamOf[u]=i));
     uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});newRound();setStatus(c,"running");go("jeo");drawTeams();jSync()}}
 async function admReset(c){if(!await ask("Spiel in dieser Lobby zurücksetzen? Alle Spielstände dieser Runde gehen verloren."))return;
-  if(HL&&HL.code===c)HL=null;if(RS&&RS.code===c){clearTimeout(RS.tm);RS=null}if(W&&W.code===c)W=null;wDrop(c);if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
+  if(HL&&HL.code===c)HL=null;if(RS&&RS.code===c){clearTimeout(RS.tm);RS=null}if(W&&W.code===c)W=null;wDrop(c);gDrop(c);if(JL&&JL.code===c){JL=null;teams=[{name:"Team 1",score:0},{name:"Team 2",score:0}];newRound();drawTeams()}
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null};ibSet(u,{});setTimeout(()=>{IBX[u]={lob:baseOf(c)};sendState(u)},80)});setStatus(c,"open")}
 async function admClose(c){if(!await ask("Lobby „"+c+"“ schließen? Alle Spieler werden entfernt."))return;
   Object.keys((LOBS[c]||{}).members||{}).forEach(u=>{IBX[u]={lob:null,msg:"Die Lobby wurde vom Spielleiter geschlossen."};ibSet(u,{})});
   const H=HOSTS[c];setTimeout(()=>{H&&H.close()},600);delete HOSTS[c];
-  if(HL&&HL.code===c)HL=null;if(RS&&RS.code===c){clearTimeout(RS.tm);RS=null}if(W&&W.code===c)W=null;wDrop(c);if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
+  if(HL&&HL.code===c)HL=null;if(RS&&RS.code===c){clearTimeout(RS.tm);RS=null}if(W&&W.code===c)W=null;wDrop(c);gDrop(c);if(JL&&JL.code===c)JL=null;delete LOBS[c];hostSave();ADM.code=null;go("adm")}
 function drawHub(){const b=$("hubBody");b.innerHTML="";
   const hs=Store.lsGet("-hostsave",{}),old=Object.keys(hs).filter(c=>!LOBS[c]);
-  old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game==="ww"&&hs[c].status==="running"?(Store.lsGet("-wwsave",{})[c]?" Die laufende Werwolf-Runde wird fortgesetzt.":" Die Werwolf-Runde muss neu gestartet werden."):"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];wDrop(c);Store.lsSet("-hostsave",o);drawHub()}})))));
+  old.forEach(c=>b.append(h("div",{className:"panel",style:"margin-bottom:14px"},h("h2",{textContent:"♻ Lobby "+c+" wiederherstellen"}),h("p",{className:"wtxt",textContent:GN[hs[c].game]+" · "+Object.keys(hs[c].members||{}).length+" Spieler. Spieler verbinden sich automatisch neu."+(hs[c].game!=="jeo"&&hs[c].status==="running"?((hs[c].game==="ww"?Store.lsGet("-wwsave",{})[c]:gLoad(c,hs[c].game))?" Die laufende "+GN[hs[c].game]+"-Runde wird fortgesetzt.":" Die "+GN[hs[c].game]+"-Runde muss neu gestartet werden."):"")}),h("div",{className:"picks"},h("button",{className:"good",textContent:"Wiederherstellen",onclick:()=>restoreHost(c)}),h("button",{className:"danger",textContent:"Verwerfen",onclick:()=>{const o=Store.lsGet("-hostsave",{});delete o[c];wDrop(c);gDrop(c);Store.lsSet("-hostsave",o);drawHub()}})))));
   const card=(ic,t,d,f)=>h("button",{className:"gcard",onclick:f},h("span",{className:"gi",textContent:ic,ariaHidden:"true"}),h("b",{textContent:t}),h("small",{textContent:d}));
   b.append(h("h2",{className:"sect",textContent:"Hauptspiel"}),h("div",{className:"hubg"},card("🎲","Würfelreise","Würfel-Brettspiel online: alle würfeln auf dem Handy, auf 🎯- und 📈-Feldern gibt es Minispiele. Wer zuerst das Ziel 🏰 erreicht, gewinnt.",()=>admCreate("wr",8))));
   b.append(h("h2",{className:"sect",textContent:"An einem Gerät"}),h("div",{className:"hubg"},

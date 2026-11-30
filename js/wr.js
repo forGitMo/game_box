@@ -61,7 +61,7 @@ function wrFinish(win){clearTimeout(RS.tm);RS.phase="end";RS.rid++;RS.winners=wi
   RS.players.forEach(p=>{const w=RS.winners.includes(p.uid);p.me={id:RS.eid,game:"wr",win:w,pts:p.pos,info:"Platz "+(w?1:r.indexOf(p)+1)+" von "+r.length,ach:w?["reise"]:[]}});
   wrPush();setStatus(RS.code,"open");confetti(2500);sfx("fan")}
 function wrDrop(u){if(!RS)return;const i=RS.players.findIndex(p=>p.uid===u);if(i<0)return;const cur=wrCur(),gone=RS.players[i];RS.players.splice(i,1);
-  if(!RS.players.length){RS=null;return}if(RS.phase==="end")return wrPush();
+  if(!RS.players.length){gDrop(RS.code);RS=null;return}if(RS.phase==="end")return wrPush();
   if(RS.mini){delete RS.mini.ans[u];delete RS.mini.ok[u]}
   if(cur.uid===u){RS.turn=i%RS.players.length;if(RS.phase==="roll"||RS.phase==="wolf"){clearTimeout(RS.tm);RS.phase="roll";RS.rid++}}else RS.turn=RS.players.indexOf(cur);
   wrLog("👋 "+gone.n+" hat das Spiel verlassen.");wrPush()}
@@ -73,7 +73,13 @@ function wrPayload(p){const c=wrCur();return{ph:RS.phase,rid:RS.rid,die:RS.die,t
   players:RS.players.map(x=>({n:x.n,av:x.av,col:x.col,pos:x.pos})),mini:wrMiniView(RS.mini,p.uid,RS.phase),
   wolf:RS.phase==="wolf"&&c.uid===p.uid?RS.players.filter(x=>x!==c).map(x=>({n:x.n,i:RS.players.indexOf(x)})):null,
   end:RS.phase==="end"?{win:RS.winners.includes(p.uid),names:RS.players.filter(x=>RS.winners.includes(x.uid)).map(x=>x.n),me:p.me}:null}}
-function wrPush(){if(!RS)return;RS.players.forEach(p=>ibSet(p.uid,{wr:wrPayload(p)}));if(!$("wr").hidden)wrDraw()}
+function wrPush(){if(!RS)return;wrSave();RS.players.forEach(p=>ibSet(p.uid,{wr:wrPayload(p)}));if(!$("wr").hidden)wrDraw()}
+/* ---- Spielstand sichern: nach Neuladen des Spielleiters geht die Reise an derselben Stelle weiter ---- */
+function wrSave(){if(!RS)return;if(RS.phase==="end")return gDrop(RS.code);const o=Object.assign({},RS);delete o.tm;delete o.rank;gSave(RS.code,"wr",o)}
+const wrValid=o=>Array.isArray(o.players)&&o.players.length>0&&o.players.every(p=>p&&typeof p.uid==="string"&&Number.isInteger(p.pos))&&["roll","wolf","mini","judge","rev"].includes(o.phase)&&Number.isInteger(o.turn)&&o.turn>=0&&o.turn<o.players.length&&(!["mini","judge","rev"].includes(o.phase)||!!o.mini);
+function wrResume(o){RS=Object.assign({},o,{tm:null,log:Array.isArray(o.log)?o.log:[],used:Array.isArray(o.used)?o.used:[]});RS.rid=(RS.rid|0)+1;
+  if(RS.phase==="wolf")wrTimer(WR_TIME,()=>wrWolf(null));else if(RS.phase==="mini")wrTimer(WR_TIME,wrMiniEnd);else if(RS.phase==="rev")wrTimer(7,wrMiniDone);
+  wrLog("♻ Spielleiter hat neu geladen – weiter geht's!");wrPush()}
 /* ---- Lobby-Anbindung ---- */
 function wrStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(uids.length<2)return ask("Es braucht mindestens 2 Spieler.",{alert:1});
   uids.forEach(u=>{IBX[u]={lob:baseOf(c)}});wrInit({code:c,qset:L.settings.set,players:shuffle(uids.map(u=>({uid:u,n:L.members[u].n,av:L.members[u].av,col:L.members[u].col})))});setStatus(c,"running");go("wr")}

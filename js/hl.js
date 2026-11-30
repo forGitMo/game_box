@@ -24,7 +24,7 @@ function zsPlace(slot,name){if(!HL||HL.phase!=="place")return;const t=HL.teams[H
   if(c)ok=Number.isInteger(slot)&&slot>=0&&slot<=ax.length&&(slot===0||ax[slot-1].v<=c.v)&&(slot===ax.length||c.v<=ax[slot].v);
   HL.last={ok,slot,card:{n:c?c.n:"–",v:ok?c.v:null},by:t.n};t.total=(t.total||0)+1;
   if(ok){HL.deck.splice(di,1);ax.splice(slot,0,{n:c.n,v:c.v});t.ok++;t.okAll++}else{t.lives--;if(t.lives<=0){t.lives=0;t.alive=false}}
-  HL.phase="rev";const rid=HL.rid;zsPush();sfx(ok?"ok":"bad");clearTimeout(HL.tm);if(HL.mode==="room")HL.tm=setTimeout(()=>{if(HL&&HL.phase==="rev"&&HL.rid===rid)zsAdvance()},4500)}
+  HL.phase="rev";zsPush();sfx(ok?"ok":"bad");clearTimeout(HL.tm);if(HL.mode==="room")zsRevTimer()}
 function zsAdvance(){if(!HL||HL.phase!=="rev")return;clearTimeout(HL.tm);const al=HL.teams.filter(t=>t.alive).length,multi=HL.teams.length>1;
   if((multi?al<=1:al===0)||HL.deck.length===0)return zsStrahlEnd();let i=HL.turn;do{i=(i+1)%HL.teams.length}while(!HL.teams[i].alive);HL.turn=i;zsAsk()}
 function zsStrahlEnd(){clearTimeout(HL.tm);const T=HL.teams,al=T.filter(t=>t.alive),pts=HL.base*HL.strahl;let win=[],aw=pts;
@@ -40,7 +40,12 @@ function zsPayload(t){const d=zsDisp(),L=HL.last,T=HL.teams[HL.turn];
     teams:HL.teams.map(x=>({n:x.n,lives:x.lives,score:x.score,alive:x.alive})),me:{lives:t.lives,alive:t.alive,score:t.score}};
   if(HL.phase==="rev"&&L)p.last=L.ok?{ok:true,by:L.by,card:L.card,left:(d.list[d.idx-1]||{}).n,right:(d.list[d.idx+1]||{}).n}:{ok:false,by:L.by,card:{n:L.card.n}};
   if(HL.phase==="sEnd")p.sres=HL.sres;if(HL.phase==="end"){p.ranking=HL.rank.map((x,i)=>(i+1)+". "+x.n+" – "+x.score+" Punkte");p.win=HL.winners.includes(t);p.me2=t.me}return p}
-function zsPush(){if(HL.mode==="room")HL.teams.forEach(t=>ibSet(t.uid,{hl:zsPayload(t)}));hlDraw()}
+function zsPush(){if(HL.mode==="room"){zsSave();HL.teams.forEach(t=>ibSet(t.uid,{hl:zsPayload(t)}))}hlDraw()}
+/* ---- Spielstand sichern (nur Online-Lobby): nach Neuladen des Spielleiters geht es an derselben Stelle weiter ---- */
+function zsSave(){if(HL.phase==="end")return gDrop(HL.code);const o=Object.assign({},HL);delete o.tm;delete o.rank;delete o.winners;gSave(HL.code,"hl",o)}
+const zsValid=o=>o.mode==="room"&&Array.isArray(o.teams)&&o.teams.length>0&&o.teams.every(t=>t&&typeof t.uid==="string")&&Array.isArray(o.axis)&&o.axis.length>0&&Array.isArray(o.deck)&&Array.isArray(o.sets)&&["place","rev","sEnd"].includes(o.phase)&&Number.isInteger(o.turn)&&o.turn>=0&&o.turn<o.teams.length&&(o.phase!=="rev"||!!o.last)&&(o.phase!=="sEnd"||!!o.sres);
+function zsResume(o){HL=Object.assign({},o,{tm:null});HL.rid=(HL.rid|0)+1;if(HL.phase==="rev")zsRevTimer();zsPush()}
+function zsRevTimer(){clearTimeout(HL.tm);const rid=HL.rid;HL.tm=setTimeout(()=>{if(HL&&HL.phase==="rev"&&HL.rid===rid)zsAdvance()},4500)}
 /* ---- Lobby-Anbindung ---- */
 function hlStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(!uids.length)return ask("Es sind noch keine Spieler in der Lobby.",{alert:1});
   const sets=hlPick(L.settings.hsets);if(!sets.length)return ask("Wähle mindestens eine Kategorie.",{alert:1});

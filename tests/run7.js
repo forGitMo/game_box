@@ -92,7 +92,42 @@ ok(A.document.querySelectorAll("#wrBody .wrtk").length===2&&A.document.querySele
 const tk=A.eval("(()=>{const t=WRV.h.tk.Ana;return[t.style.left,t.style.top]})()"),xy=A.eval("wrXY(22)");
 ok(Math.abs(parseFloat(tk[0])-(xy[0]+.5)/7*100)<.01,"Figur steht auf ihrem Feld (ohne Animation bei reduzierter Bewegung)");
 A.eval("RS.phase='roll';RS.turn=0;RS.players[0].pos=39;wrRoll(2)");await sleep(20);ok(A.document.querySelector("#wrBody .wrwin")&&A.document.querySelectorAll("#wrBody .wrps").length===2,"Siegerpodest");
-A.document.querySelector("#wrBody .wrwin").click();ok(!A.document.querySelector("#wrBody .wrwin"),"Podest lässt sich wegtippen");}
+A.document.querySelector("#wrBody .wrwin").click();ok(!A.document.querySelector("#wrBody .wrwin"),"Podest lässt sich wegtippen");
+/* Party-Regeln: Taler, Spezialwürfel, Runden-Minispiel */
+console.log("Würfelreise: Taler und Runden");
+A.eval("wrInit({code:'Z',qset:curName,players:[{uid:'a',n:'Ana'},{uid:'b',n:'Ben'},{uid:'c',n:'Cem'}]})");
+A.eval("wrRoll(1)");ok(A.eval("RS.players[0].coins===WR_COIN&&RS.ev.c[0][1]===WR_COIN"),"Talerfeld gibt Taler");
+A.eval("RS.players[1].coins=2;RS.players[1].pos=0;wrRoll(undefined,'dd')");ok(A.eval("RS.players[1].coins>=2&&RS.dice.length===1"),"Doppelwürfel ohne genug Taler = normaler Wurf");
+A.eval("RS.turn=1;RS.phase='roll';RS.players[1].coins=9;RS.players[1].pos=0;wrRoll(undefined,'dd')");ok(A.eval("RS.dice.length===2&&RS.players[1].coins<=9-WR_DD+WR_COIN&&RS.die===RS.dice[0]+RS.dice[1]"),"Doppelwürfel kostet Taler und würfelt zweimal");
+A.eval("RS.turn=1;RS.phase='roll';RS.players[1].coins=3;RS.players[1].pos=0;wrRoll(undefined,'lk')");ok(A.eval("RS.die>=4&&RS.die<=6"),"Glückswürfel 4–6");
+A.eval("RS.turn=2;RS.phase='roll';RS.players[2].pos=0;wrRoll(1)");ok(A.eval("RS.phase==='game'&&!!RS.game&&WR_GAMES[RS.game.k]"),"Nach der Runde startet ein Minispiel für alle");
+const pay=A.eval("wrPayload(RS.players[0])");ok(pay.game&&pay.game.res===null&&pay.game.mine===null&&pay.round===1,"Handys bekommen das Minispiel");
+A.eval("RS.game.k='re';RS.game.m='ffa';RS.players.forEach(p=>p.coins=0);wrGameAns('a',250);wrGameAns('b',9999);wrGameAns('a',100)");ok(A.eval("RS.game.ans.a===250&&RS.phase==='game'"),"Antwort nur einmal");
+A.eval("wrGameAns('c',180)");ok(A.eval("RS.phase==='grev'&&RS.players[2].coins===6&&RS.players[0].coins===3&&RS.players[1].coins===0"),"Reaktion: Schnellste gewinnt, zu früh geht leer aus");
+ok(A.eval("RS.ev.md.Cem==='cheer'&&RS.ev.md.Ben==='sad'"),"Jubel und Trauer für die Figuren");
+ok(A.eval("wrValid(JSON.parse(JSON.stringify(RS)))"),"Runden-Minispiel lässt sich sichern");
+A.eval("wrGameDone()");ok(A.eval("RS.phase==='roll'&&RS.turn===0&&RS.round===2&&RS.game===null"),"Nächste Runde beginnt");
+A.eval("RS.turn=2;RS.phase='roll';RS.players[2].pos=0;wrRoll(1);RS.game.k='tap';RS.game.m='ffa';wrGameAns('a',30);wrGameAns('b',30);wrGameAns('c',0)");
+ok(A.eval("RS.game.res.filter(r=>r.pl).length===2&&RS.game.res.filter(r=>r.pl).every(r=>r.pl===1&&r.c===6)"),"Tipp-Rennen: Gleichstand teilt Platz 1");
+A.eval("wrGameDone();Store.lsSet('-profile',{name:'Ana'});IBV={wr:wrPayload(RS.players[0])};go('pl');const b=$('plBody');b.innerHTML='';plWR(b)");
+ok(A.document.querySelector("#plBody .wrroll")&&A.document.querySelectorAll("#plBody .wrspecial button").length===2,"Handy zeigt Würfel und Spezialwürfel");
+console.log("Würfelreise: Minispiel-Sammlung");
+ok(A.eval("Object.keys(WR_GAMES).length>=8&&Object.keys(WR_GAMES).every(k=>typeof WRP[k]==='function'&&WR_GAMES[k].n&&WR_GAMES[k].r)"),"8 Minispiele, jedes spielbar");
+ok(A.eval("(()=>{let bad=[];Object.keys(WRP).forEach(k=>{try{const S=document.createElement('div'),i=document.createElement('p');WRP[k](S,{k,d:2000,s:7},()=>{},wrRng(7),i);if(!S.children.length)bad.push(k)}catch(e){bad.push(k+':'+e.message)}});return bad.join()})()")==="","Alle Minispiele bauen ihre Bühne auf");
+ok(A.eval("(()=>{const a=wrRng(42),b=wrRng(42);return [1,2,3].every(()=>a()===b())})()"),"Gleicher Startwert = gleiches Rätsel für alle");
+A.eval("RS.players.push({uid:'d',n:'Dia',pos:0,coins:0});RS.phase='roll';RS.turn=3;wrGameStart('tap','team');RS.players.forEach(p=>p.coins=0)");
+ok(A.eval("Object.values(RS.game.tm).filter(t=>t==='A').length===2&&Object.values(RS.game.tm).filter(t=>t==='B').length===2"),"Teams 2 gegen 2");
+A.eval("const T=RS.game.tm,us=Object.keys(T);us.forEach(u=>wrGameAns(u,T[u]==='A'?40:20))");
+ok(A.eval("RS.phase==='grev'&&RS.game.wt==='A'&&RS.players.every(p=>p.coins===(RS.game.tm[p.uid]==='A'?5:0))"),"Siegerteam bekommt Taler");
+A.eval("wrGameDone();RS.turn=3;wrGameStart('stop','one');RS.players.forEach(p=>p.coins=0);const s=RS.game.solo;RS.players.forEach(p=>wrGameAns(p.uid,p.uid===s?50:400))");
+ok(A.eval("RS.game.sw===true&&RS.players.find(p=>p.uid===RS.game.solo).coins===8"),"Einer gegen alle: Solo gewinnt");
+A.eval("wrGameDone();RS.turn=3;wrGameStart('stop','one');RS.players.forEach(p=>p.coins=0);const s=RS.game.solo;RS.players.forEach(p=>wrGameAns(p.uid,p.uid===s?9999:400))");
+ok(A.eval("RS.game.sw===false&&RS.players.every(p=>p.coins===(p.uid===RS.game.solo?0:3))"),"Einer gegen alle: sonst gewinnen die anderen");
+ok(A.eval("(()=>{const v=wrPayload(RS.players[0]).game;return v.res.length===4&&v.soloN&&v.m==='one'})()"),"Handys sehen die Wertung");
+A.eval("wrGameDone();RS.turn=3;wrGameStart('mem','ffa');IBV={wr:wrPayload(RS.players[0])};const b=$('plBody');b.innerHTML='';plWR(b)");
+ok(!!A.document.querySelector("#plBody .wrgm .wrstage")&&A.document.querySelector("#plBody .wrmode").textContent==="Jeder gegen jeden","Handy zeigt das Minispiel");
+}
+
 /* Hub */
 H.eval("go('hub')");ok(H.document.getElementById("hubBody").textContent.includes("Würfelreise"),"Hub zeigt die Würfelreise");
 done()})().catch(e=>{console.error(e);process.exit(1)});

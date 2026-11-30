@@ -228,23 +228,61 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 @keyframes wrspin{to{transform:rotate(360deg)}}
 /* Figuren-Ebene über dem Brett */
 .wrl{position:absolute;inset:calc(var(--pd) - var(--gp)/2);pointer-events:none;z-index:2;container-type:inline-size}
-.wrtk{position:absolute;width:calc(100%/7*.46);aspect-ratio:1;transform:translate(-50%,-72%) scale(var(--s,1));transition:left .18s linear,top .18s linear}
+/* Kamera */
+.wrcam{position:relative;overflow:hidden}
+.wrcam .wrb{transform-origin:0 0;transition:transform .45s ease}
+.wrcam.follow{aspect-ratio:4/3;box-shadow:0 0 0 3px #000}
+.wrcamw{position:relative;margin:0 0 12px;cursor:pointer}
+.wrhint{position:absolute;right:6px;bottom:6px;font:400 16px var(--body);color:#fff;background:#000a;padding:2px 6px;pointer-events:none}
+/* Pixel-Figuren: Emoji-Kopf, Körper in Spielerfarbe, Arm-/Bein-Phasen */
+.wrtk{position:absolute;width:calc(100%/7*.5);height:calc(100%/6*.82);transform:translate(-50%,-100%) scale(var(--s,1));transform-origin:50% 100%;transition:left .2s linear,top .2s linear}
 .wrtk.nt{transition:none}
 .wrj{position:absolute;inset:0;display:block}
-.wrj::after{content:"";position:absolute;left:12%;right:12%;bottom:-24%;height:16%;background:#0006;border-radius:50%}
-.wrtk b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 clamp(11px,2.6vw,24px)/1 var(--body);font-size:3.7cqw;
-  background:#fff;box-shadow:inset 0 -4px 0 #0002,0 0 0 3px var(--c,#000),0 0 0 5px #000;z-index:1}
-.wrtk b::after{content:"";position:absolute;left:50%;bottom:-30%;width:26%;height:22%;transform:translateX(-50%);background:var(--c,#000);box-shadow:0 0 0 2px #000}
+.wrj::after{content:"";position:absolute;left:16%;right:16%;bottom:-7%;height:12%;background:#0007;border-radius:50%}
+.wrfig{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%}
+.wrfig b{position:relative;z-index:1;font:400 clamp(11px,2.6vw,26px)/1 var(--body);font-size:4cqw;margin-bottom:-10%;filter:drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000)}
+.wrbd{display:block;width:80%;flex:1;min-height:0}.wrbd svg{display:block;width:100%;height:100%;fill:#000;overflow:visible}
+.wrtk .lb,.wrtk .au{opacity:0}
+.wrtk.walk .la,.wrtk.back .la{animation:wrlega .26s steps(1) infinite}.wrtk.walk .lb,.wrtk.back .lb{animation:wrlegb .26s steps(1) infinite}
+@keyframes wrlega{50%{opacity:0}}@keyframes wrlegb{0%{opacity:0}50%{opacity:1}}
+.wrtk.cheer .au,.wrtk.won .au{opacity:1}.wrtk.cheer .ad,.wrtk.won .ad{opacity:0}
+.wrtk.cheer .wrfig,.wrtk.won .wrfig{animation:wrjump .45s ease-out infinite}
+@keyframes wrjump{40%{transform:translateY(-28%)}}
+.wrtk.sad .wrfig{filter:grayscale(.7) brightness(.8);animation:wrsad 1.8s ease-out}.wrtk.sad b{transform:rotate(-16deg) translateY(10%)}
+@keyframes wrsad{15%,85%{transform:scaleY(.86)}}
 .wrtk.cur{z-index:90!important}
-.wrtk.cur b{animation:wrbob .8s steps(2) infinite}
-.wrtk.cur::before{content:"▼";position:absolute;left:50%;top:-62%;transform:translateX(-50%);color:var(--gold);font:400 clamp(8px,1.6vw,14px)/1 var(--px);font-size:2.4cqw;text-shadow:2px 2px 0 #000;animation:wrbob .8s steps(2) infinite}
-@keyframes wrbob{50%{translate:0 -10%}}
-.wrtk.hop .wrj{animation:wrhop .22s ease-out}.wrtk.hopb .wrj{animation:wrhop .17s ease-out}
-@keyframes wrhop{45%{transform:translateY(-38%) scale(1.06,.94)}100%{transform:none}}
-.wrtk.knock b{animation:wrknock .3s}
+.wrtk.cur .wrfig{animation:wrbob .8s steps(2) infinite}
+.wrtk.cur::before{content:"▼";position:absolute;left:50%;top:-34%;transform:translateX(-50%);color:var(--gold);font:400 clamp(8px,1.6vw,14px)/1 var(--px);font-size:2.4cqw;text-shadow:2px 2px 0 #000;animation:wrbob .8s steps(2) infinite}
+.wrtk.walk::before,.wrtk.back::before{display:none}
+@keyframes wrbob{50%{translate:0 -8%}}
+.wrtk.hop .wrj{animation:wrhop .26s ease-out}.wrtk.hopb .wrj{animation:wrhop .17s ease-out}
+@keyframes wrhop{45%{transform:translateY(-30%) scale(1.06,.94)}100%{transform:none}}
+.wrtk.back .wrfig{animation:wrknock .3s}
 @keyframes wrknock{25%{transform:rotate(-14deg)}75%{transform:rotate(10deg)}}
 .wrtk.wout .wrj{animation:wrwout .38s ease-in forwards}.wrtk.win .wrj{animation:wrwout .4s ease-out reverse}
 @keyframes wrwout{to{transform:scale(0) rotate(540deg);opacity:0}}
+.wrcnt{position:absolute;left:50%;top:-30%;transform:translateX(-50%);z-index:3;font:400 clamp(8px,1.5vw,14px)/1 var(--px);font-size:2.3cqw;color:#000;background:#fff;padding:3px 5px;box-shadow:0 0 0 2px #000}
+.wrcnt:empty{display:none}
+/* Würfelwurf, Zahl, Taler */
+.wrdice{display:flex;gap:14px;justify-content:center}
+.wrd.wrdrop{position:absolute;z-index:95;width:6.5cqw;height:6.5cqw;gap:.7cqw;padding:1cqw;transform:translate(-50%,-50%);animation:wrfall .75s cubic-bezier(.3,.7,.4,1)}
+.wrd.wrdrop.land{animation:none}
+@keyframes wrfall{0%{transform:translate(-50%,-420%) rotate(-220deg);opacity:0}55%{transform:translate(-50%,-50%) rotate(12deg);opacity:1}72%{transform:translate(-50%,-110%) rotate(-6deg)}100%{transform:translate(-50%,-50%)}}
+.wrnum{position:absolute;z-index:96;transform:translate(-50%,-50%);font:400 clamp(18px,4vw,40px)/1 var(--px);font-size:6cqw;color:#fff;text-shadow:3px 3px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;animation:wrnum 1.1s ease-out forwards}
+@keyframes wrnum{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-90%) scale(1.3);opacity:1}40%{transform:translate(-50%,-90%) scale(1)}85%{opacity:1}100%{transform:translate(-50%,-140%);opacity:0}}
+.wrcoin{position:absolute;z-index:96;width:2.6cqw;height:2.6cqw;min-width:8px;min-height:8px;background:#fcdb05;border-radius:50%;box-shadow:0 0 0 2px #000,inset -3px -3px 0 #c99a00;animation:wrcoin .9s ease-out backwards}
+@keyframes wrcoin{0%{transform:translate(-50%,0);opacity:1}45%{transform:translate(calc(-50% + var(--dx,0%)),-320%)}100%{transform:translate(calc(-50% + var(--dx,0%)*1.5),-80%);opacity:0}}
+.wrpop.y{background:#c99a00}
+.wrc.t-c::before{content:"";width:24%;height:24%;background:#fcdb05;border-radius:50%;box-shadow:0 0 0 2px #000,inset -3px -3px 0 #c99a00;opacity:.9}
+.wrleg .t-c i{background:#fcdb05;border-radius:50%;width:18px;height:18px}
+/* Runden, Spezialwürfel, Runden-Minispiel */
+.wrround{font:400 11px/1.4 var(--px);color:#555;margin:0 0 6px}
+.wrtop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font:400 22px var(--body);color:var(--ink);margin-bottom:6px}.wrtop .wrround{margin:0}
+.wrspecial button{flex:1 1 150px;font-size:10px}
+.wrgb{width:100%;min-height:190px;font-size:clamp(18px,6vw,32px);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.wrgb.cd{background:#555}.wrgb.wait{background:#b83232}.wrgb.go{background:#2f8f2f}.tap .wrgb.go{background:#d97a00}.wrgb.bad{background:#7a2020}.wrgb.done{background:#3a5ea8}
+.wrgb.hit{animation:wrland .15s}
+.wrsplash.rd>div{background:#fff;color:#222}.wrsplash.gm>div{background:#ff6b6b;color:#fff}
 .wrpop{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:99;font:400 clamp(8px,1.5vw,13px)/1 var(--px);font-size:2.2cqw;color:#fff;padding:5px 7px;background:#222;box-shadow:0 0 0 3px #000,inset 0 -3px 0 #0006;animation:wrpop 1.5s ease-out forwards}
 .wrpop.g{background:#3e8e2e}.wrpop.r{background:#b83232}.wrpop.c{background:#1c8f86}
 @keyframes wrpop{0%{opacity:0;transform:translate(-50%,-10%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-160%)}}
@@ -261,7 +299,7 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 .wrrk{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:8px;align-items:center;background:var(--gui);color:var(--ink);padding:8px 10px;font:400 20px/1.1 var(--body);
   box-shadow:inset -3px -3px 0 #555,inset 3px 3px 0 #fff,0 0 0 3px #000,inset 6px 0 0 var(--c,#000)}
 .wrrk.cur{outline:3px solid var(--gold);outline-offset:2px}
-.wrrk .wrav{grid-row:1/3;font-size:28px;padding-left:6px}.wrrk .wrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrrk small{font-size:17px;color:#555}
+.wrrk .wrav{grid-row:1/3;font-size:28px;padding-left:6px}.wrrk .wrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrrk small{font-size:16px;color:#555;white-space:nowrap}
 .wrbar{grid-column:1/3;display:block;height:8px;margin-top:6px;background:#8a8a8a;box-shadow:0 0 0 2px #000}.wrbar i{display:block;height:100%;background:var(--c,#7efc20);transition:width .6s steps(8)}
 /* Würfel aus Pixel-Augen */
 .wrdbox{display:flex;justify-content:center;margin:8px 0 14px}
@@ -314,11 +352,40 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 .wrend{display:flex;flex-direction:column;align-items:center;gap:6px;margin:4px 0 12px;color:var(--ink);font:400 26px var(--body)}
 .wrend span{font-size:64px;line-height:1}.wrend.win span{animation:wrbob .7s steps(2) infinite}.wrend b{font-weight:400}
 @media (prefers-reduced-motion:reduce){
-  .wrc.t-Z,.wrc.hi,.t-p .wri i,.wrtk.cur b,.wrtk.cur::before,.wrroll.go,.wrphone h2.wrme,.wrpick button,.wrres div,.wrverd.ok,.wrwin,.wrwt,.wrps,.wrps .wrav,.wrend span,.wrd.land{animation:none!important}
+  .wrc.t-Z,.wrc.hi,.t-p .wri i,.wrtk.cur .wrfig,.wrtk.cur::before,.wrtk.cheer .wrfig,.wrtk.won .wrfig,.wrtk.sad .wrfig,.wrgb.hit,.wrroll.go,.wrphone h2.wrme,.wrpick button,.wrres div,.wrverd.ok,.wrwin,.wrwt,.wrps,.wrps .wrav,.wrend span,.wrd.land{animation:none!important}
   .wrc.hi{box-shadow:inset -4px -4px 0 #0000004d,inset 4px 4px 0 #ffffff40,0 0 0 3px var(--gold),0 4px 0 2px #0008}
-  .wrtk,.wrbar i{transition:none}}
+  .wrtk,.wrbar i,.wrcam .wrb{transition:none}}
 /* ===== Allgemein: Seitenwechsel und Knopfdruck ===== */
 main>section:not([hidden]),body>section:not([hidden]){animation:secin .22s ease-out}
 @keyframes secin{from{opacity:0;transform:translateY(8px)}}
 button:active:not(:disabled){transform:translateY(2px);filter:brightness(.9)}
 @media (prefers-reduced-motion:reduce){main>section:not([hidden]),body>section:not([hidden]){animation:none}button:active:not(:disabled){transform:none}}
+/* ===== Würfelreise: Runden-Minispiele ===== */
+.wrmode{font:400 11px/1.5 var(--px);color:#fff;background:#555;padding:6px 8px;margin:0 0 10px;box-shadow:0 0 0 3px #000}
+.wrmode.A{background:#c0392b}.wrmode.B{background:#2c6fbb}
+.wrstage{position:relative;display:flex;flex-direction:column;gap:12px;align-items:stretch;margin:0 0 12px}
+.wrcd{display:flex;align-items:center;justify-content:center;min-height:190px;background:#555;color:#fff;font:400 clamp(22px,8vw,56px)/1.2 var(--px);text-align:center;box-shadow:inset -5px -5px 0 #0005,inset 5px 5px 0 #fff3,0 0 0 3px #000}
+.wrcd.hit,.wrgb.hit,.wrword.hit,.wrclock.hit{animation:wrland .2s ease-out}
+.wrclock{font:400 clamp(40px,14vw,84px)/1 var(--px);text-align:center;color:var(--ink);background:#e9e9e9;padding:22px 0;box-shadow:0 0 0 3px #000}
+.wrclock.hid{color:#999}
+.wrpads{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wrpad{margin:0;min-height:110px;background:var(--c);filter:brightness(.55);box-shadow:inset -5px -5px 0 #0006,inset 5px 5px 0 #fff4,0 0 0 3px #000;transition:filter .08s}
+.wrpad.lit{filter:brightness(1.25);transform:scale(1.04)}.wrpad:disabled{opacity:1;cursor:default}
+.wrpads.shake,.wrword.shake{animation:shake .4s}
+.wrfruit{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:#fff8e1;padding:8px;box-shadow:0 0 0 3px #000;font-size:clamp(22px,7vw,36px);text-align:center;transition:opacity .3s}
+.wrfruit span{animation:wrin .25s ease-out backwards}.wrfruit.gone{opacity:0;height:0;padding:0;overflow:hidden}
+.wrnums button{flex:1 1 30%;font-size:22px;min-height:64px}
+.wraim{position:relative;height:64px;background:linear-gradient(90deg,#b83232,#e0a020 30%,#3e8e2e 45% 55%,#e0a020 70%,#b83232);box-shadow:0 0 0 3px #000;overflow:visible}
+.wraim .z{position:absolute;left:50%;top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 2px #000}
+.wraim b{position:absolute;top:-14px;width:0;height:0;margin-left:-12px;border:12px solid transparent;border-top:22px solid #fff;filter:drop-shadow(0 2px 0 #000)}
+.wraim .hit{position:absolute;bottom:0;width:6px;height:28px;margin-left:-3px;background:#000}
+.wrpop2{position:absolute;left:50%;top:-10px;transform:translateX(-50%);font:400 14px var(--px);color:#fff;text-shadow:2px 2px 0 #000;animation:wrpop 0.9s ease-out forwards;white-space:nowrap}
+.wrword{font:400 clamp(30px,11vw,64px)/1 var(--px);text-align:center;padding:26px 0;background:#f4f4f4;box-shadow:0 0 0 3px #000;text-shadow:3px 3px 0 #0003}
+.wrcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wrcols button{margin:0;min-height:72px;font-size:14px}
+.wrbal{position:relative;height:56px;background:#7a7a7a;box-shadow:0 0 0 3px #000}
+.wrbal .z{position:absolute;left:35%;width:30%;top:0;bottom:0;background:#3e8e2e;box-shadow:inset 0 0 0 3px #7efc20}
+.wrbal b{position:absolute;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:#fcdb05;box-shadow:0 0 0 3px #000,inset -6px -6px 0 #c99a00}
+.wrbal b.out{background:#ff6b6b;box-shadow:0 0 0 3px #000,inset -6px -6px 0 #a33}
+.wrbalb button{flex:1;font-size:28px;min-height:84px;touch-action:none;user-select:none;-webkit-user-select:none}
+.wrres .head{background:#fcdb05;font:400 12px/1.5 var(--px);box-shadow:0 0 0 3px #000}
+@media (prefers-reduced-motion:reduce){.wrcd.hit,.wrword.hit,.wrclock.hit,.wrfruit span,.wrpop2{animation:none}.wrpad.lit{transform:none}}

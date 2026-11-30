@@ -150,12 +150,15 @@ const wrXY=i=>{const r=Math.floor(i/WR_COLS),cc=i%WR_COLS;return[r%2?WR_COLS-1-c
 const wrDir=i=>{if(i>=WR_GOAL)return"";const[a,b]=wrXY(i),[c,d]=wrXY(i+1);return c>a?" nR":c<a?" nL":d<b?" nU":""};
 const wrCol=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#888888";
 const WR_PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
-const wrDieEl=cls=>h("div",{className:"wrd "+(cls||"")},...Array.from({length:9},()=>h("i")));
-function wrFaceEl(el,n){[...el.children].forEach((p,i)=>p.className=WR_PIPS[n]&&WR_PIPS[n].includes(i)?"on":"");el.classList.toggle("blank",!n)}
-function wrFace(V,dice){V.dv=dice.join(",");V.dice.innerHTML="";(dice.length?dice:[0]).forEach(n=>{const d=wrDieEl();wrFaceEl(d,n);V.dice.append(d)})}
+/* 3D-Würfel: sechs Seiten, das Ergebnis wird durch die Drehung gezeigt; spin = zusätzliche ganze Umdrehungen */
+const WR_ROT={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
+const wrCube=cls=>{const c=h("div",{className:"wrcube"},...[1,6,2,5,3,4].map(n=>h("div",{className:"f f"+n},...Array.from({length:9},(_,i)=>h("i",{className:WR_PIPS[n].includes(i)?"on":""})))));return h("div",{className:"wr3d "+(cls||"")},c)};
+function wrCubeSet(el,n,spin){const R=WR_ROT[n]||[-28,38],s=(spin|0)*360;el.firstChild.style.transform="rotateX(-20deg) rotateY(24deg) rotateX("+(R[0]-s)+"deg) rotateY("+(R[1]+s*2)+"deg)"+(n?"":" rotateZ(8deg)")}
+function wrFace(V,dice,spin){V.dv=dice.join(",");const L=dice.length?dice:[0];while(V.dice.children.length>L.length)V.dice.lastChild.remove();while(V.dice.children.length<L.length)V.dice.append(wrCube());
+  V.spin=(V.spin|0)+(spin?2:0);[...V.dice.children].forEach((d,i)=>{d.classList.toggle("spin",!!spin);wrCubeSet(d,L[i],V.spin+i)})}
 /* eigene Pixel-Figur: Kopf = Emoji des Spielers, Körper in der Spielerfarbe; Arme/Beine als Bild-Phasen */
 const wrBody=c=>'<svg viewBox="0 -2 10 9" shape-rendering="crispEdges" aria-hidden="true"><g class="au"><rect x="1" y="-2" width="1" height="3"/><rect x="8" y="-2" width="1" height="3"/></g><g class="ad"><rect x="1" y="1" width="1" height="3"/><rect x="8" y="1" width="1" height="3"/></g>'+
-  '<rect x="2" y="0" width="6" height="5"/><rect x="3" y="0" width="4" height="4" fill="'+c+'"/><rect x="3" y="0" width="1" height="3" fill="#fff" opacity=".35"/><rect x="3" y="3" width="4" height="1" fill="#000" opacity=".3"/>'+
+  '<rect x="2" y="0" width="6" height="5"/><rect x="3" y="0" width="4" height="4" fill="'+c+'"/><rect x="3" y="0" width="1" height="3" fill="#fff" opacity=".35"/><rect x="3" y="3" width="4" height="1" fill="#000" opacity=".3"/><rect x="6" y="0" width="1" height="4" fill="#000" opacity=".25"/>'+
   '<g class="la"><rect x="3" y="5" width="1" height="2"/><rect x="6" y="5" width="1" height="2"/></g><g class="lb"><rect x="2" y="5" width="1" height="2"/><rect x="4" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="2"/></g></svg>';
 function wrView(key){if(WRV[key])return WRV[key];const grid=h("div",{className:"wrb",role:"img"}),layer=h("div",{className:"wrl"}),cells=[];grid.setAttribute("aria-label","Spielbrett der Würfelreise");
   for(let i=0;i<WR_LAYOUT.length;i++){const f=WR_LAYOUT[i],[col,row]=wrXY(i),ic=WR_F[f][0];
@@ -163,17 +166,20 @@ function wrView(key){if(WRV[key])return WRV[key];const grid=h("div",{className:"
     cell.style.gridRow=String(row+1);cell.style.gridColumn=String(col+1);
     cell.append(h("span",{className:"wrn",textContent:i}));if(ic)cell.append(h("span",{className:"wri"},h("i",{textContent:ic})));
     grid.append(cell);cells.push(cell)}
-  grid.append(layer);const cam=h("div",{className:"wrcam"},grid);
-  const V=WRV[key]={key,cam,grid,layer,cells,tk:{},at:{},q:[],busy:0,ev:null,g:null,then:[],dice:h("div",{className:"wrdice"}),dv:"",full:key!=="p",focus:null};
+  grid.append(layer);[0,1].forEach(i=>layer.append(h("i",{className:"wrcs c"+i})));
+  const scn=h("div",{className:"wrscn"},h("i",{className:"sky"}),h("i",{className:"sun"}),h("i",{className:"mt2"}),h("i",{className:"mt1"}),h("i",{className:"cl c1"}),h("i",{className:"cl c2"}),h("i",{className:"cl c3"})),
+    tilt=h("div",{className:"wrtilt"},grid),cam=h("div",{className:"wrcam"},scn,tilt);
+  const V=WRV[key]={key,cam,tilt,grid,layer,cells,tk:{},at:{},q:[],busy:0,ev:null,g:null,then:[],dice:h("div",{className:"wrdice"}),dv:"",full:key!=="p",focus:null};
   wrFace(V,[]);if(key==="p")cam.onclick=()=>{V.full=!V.full;wrCam(V)};return V}
 function wrBoard(players,cur,key,ev){const V=wrView(key||"x");V.cells.forEach((c,i)=>c.classList.toggle("hi",i===cur));V.cur=players.find(p=>p.cur);wrSync(V,players,ev);
   requestAnimationFrame(()=>wrCam(V));return V.cam}
 /* Kamera: folgt beim Laufen der aktiven Figur; auf dem Handy immer (Tippen = ganzes Brett) */
 function wrCam(V){const g=V.grid,c=V.cam,follow=V.key==="p"?!V.full:V.busy&&!WRM(),z=follow?(V.key==="p"?2.2:1.6):1;c.classList.toggle("follow",V.key==="p"&&!V.full);
   const n=V.focus||(V.cur&&V.cur.n)||V.me,pos=n!=null&&V.at[n]!=null?V.at[n]:0,[cx,cy]=wrXY(pos),W=g.offsetWidth,H=g.offsetHeight,Wc=c.clientWidth||W,Hc=c.clientHeight||H;
-  if(z===1||!W){g.style.transform="";return}
-  const cl=(v,lo)=>Math.max(lo,Math.min(0,v)),tx=cl(Wc/2-(cx+.5)/WR_COLS*W*z,Wc-W*z),ty=cl(Hc/2-(cy+.55)/WR_ROWS*H*z,Hc-H*z);
-  g.style.transform="translate("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px) scale("+z+")"}
+  if(V.tilt)V.tilt.style.transformOrigin="50% "+Math.round(Hc/2)+"px";
+  if(z===1||!W){g.style.transform="";c.style.setProperty("--cx","0px");c.style.setProperty("--cy","0px");return}
+  const cl=(v,lo,m)=>Math.max(lo-m,Math.min(m,v)),tx=cl(Wc/2-(cx+.5)/WR_COLS*W*z,Wc-W*z,Wc*.12),ty=cl(Hc/2-(cy+.55)/WR_ROWS*H*z,Hc-H*z,Hc*.12);
+  g.style.transform="translate("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px) scale("+z+")";c.style.setProperty("--cx",tx.toFixed(0)+"px");c.style.setProperty("--cy",ty.toFixed(0)+"px")}
 addEventListener("resize",()=>Object.values(WRV).forEach(wrCam));
 /* Figuren anlegen/entfernen, neue Ereignisse einreihen */
 function wrSync(V,ps,ev){V.ps=ps;const names=new Set(ps.map(p=>p.n));
@@ -205,15 +211,13 @@ async function wrAnim(V,[n,a,b,k]){const t=V.tk[n];if(!t){V.at[n]=b;return}V.foc
   if(k==="q")wrPop(V,a,"✅ +"+(b-a),"g");
   const dir=b>a?1:-1,ms=k==="walk"?260:k==="f"?150:k==="q"?210:170,cnt=k==="walk"?h("span",{className:"wrcnt"}):null;if(cnt)t.append(cnt);
   t.classList.add(dir<0?"back":"walk");
-  for(let i=a;i!==b;){i+=dir;V.at[n]=i;wrPlace(V);if(cnt)cnt.textContent=String(Math.abs(b-i)||"");wrRe(t,dir<0?"hopb":"hop");sfx("step");await wrWait(ms)}
+  for(let i=a;i!==b;){i+=dir;V.at[n]=i;wrPlace(V);if(V.cells[i])wrRe(V.cells[i],"step");if(cnt)cnt.textContent=String(Math.abs(b-i)||"");wrRe(t,dir<0?"hopb":"hop");sfx("step");await wrWait(ms)}
   if(cnt)cnt.remove();t.classList.remove("hop","hopb","walk","back");wrRing(V,b,k==="b"||k==="w"?"r":"")}
 /* Würfelwurf: Würfel fallen über der Figur aufs Brett, springen und zeigen die Zahl */
 async function wrThrow(V,ev){const c=ev.st[0],n=c?c[0]:V.cur&&V.cur.n,pos=c?c[1]:V.at[n];V.focus=n||null;wrPlace(V);
-  const ds=ev.dice.map((v,i)=>{const d=wrDieEl("wrdrop");const[x,y]=wrXY(pos);d.style.left=((x+.5)/WR_COLS*100+(ev.dice.length>1?(i?6:-6):0))+"%";d.style.top=((y+.1)/WR_ROWS*100)+"%";V.layer.append(d);return d});
-  wrFace(V,ev.dice.map(()=>0));[...V.dice.children].forEach(d=>d.classList.add("roll"));sfx("roll");
-  for(let i=0;i<9;i++){ds.forEach((d,j)=>wrFaceEl(d,1+(ev.dice[j]+i*5+j)%6));[...V.dice.children].forEach((d,j)=>wrFaceEl(d,1+(ev.dice[j]+i*7)%6));await wrWait(80)}
-  ds.forEach((d,j)=>{wrFaceEl(d,ev.dice[j]);wrRe(d,"land")});wrFace(V,ev.dice);[...V.dice.children].forEach(d=>wrRe(d,"land"));
-  if(pos!=null)wrAt(V,pos,"wrnum",String(ev.die),1100,-.15);sfx("click");await wrWait(650);ds.forEach(d=>d.remove())}
+  const[x,y]=wrXY(pos==null?0:pos),ds=ev.dice.map((v,i)=>{const d=wrCube("wrdrop");d.style.left=((x+.5)/WR_COLS*100+(ev.dice.length>1?(i?9:-9):-7))+"%";d.style.top=((y+.5)/WR_ROWS*100)+"%";wrCubeSet(d,0,0);V.layer.append(d);return d});
+  sfx("roll");wrFace(V,ev.dice,true);await wrWait(30);ds.forEach((d,j)=>wrCubeSet(d,ev.dice[j],3+j));
+  await wrWait(820);sfx("click");if(pos!=null){wrAt(V,pos,"wrnum",String(ev.die),1100,-.15);wrRing(V,pos,"")}await wrWait(650);ds.forEach(d=>d.classList.add("gone"));await wrWait(250);ds.forEach(d=>d.remove())}
 async function wrPlay(V){if(WRM()){V.q.forEach(ev=>{if(ev.dice&&ev.dice.length)wrFace(V,ev.dice)});V.q=[];V.ps.forEach(p=>V.at[p.n]=p.pos);wrPlace(V);V.then.splice(0).forEach(f=>f());return}
   V.busy=1;wrCam(V);try{while(V.q.length){const ev=V.q.shift();
     if(ev.die&&ev.dice&&ev.dice.length)await wrThrow(V,ev);

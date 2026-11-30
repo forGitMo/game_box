@@ -240,7 +240,7 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 .wrj{position:absolute;inset:0;display:block}
 .wrj::after{content:"";position:absolute;left:16%;right:16%;bottom:-7%;height:12%;background:#0007;border-radius:50%}
 .wrfig{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%}
-.wrfig b{position:relative;z-index:1;font:400 clamp(11px,2.6vw,26px)/1 var(--body);font-size:4cqw;margin-bottom:-10%;filter:drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000)}
+.wrfig b{position:relative;z-index:1;font:400 clamp(11px,2.6vw,26px)/1 var(--body);font-size:4cqw;margin-bottom:-30%;filter:drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000)}
 .wrbd{display:block;width:80%;flex:1;min-height:0}.wrbd svg{display:block;width:100%;height:100%;fill:#000;overflow:visible}
 .wrtk .lb,.wrtk .au{opacity:0}
 .wrtk.walk .la,.wrtk.back .la{animation:wrlega .26s steps(1) infinite}.wrtk.walk .lb,.wrtk.back .lb{animation:wrlegb .26s steps(1) infinite}
@@ -261,7 +261,7 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 @keyframes wrknock{25%{transform:rotate(-14deg)}75%{transform:rotate(10deg)}}
 .wrtk.wout .wrj{animation:wrwout .38s ease-in forwards}.wrtk.win .wrj{animation:wrwout .4s ease-out reverse}
 @keyframes wrwout{to{transform:scale(0) rotate(540deg);opacity:0}}
-.wrcnt{position:absolute;left:50%;top:-30%;transform:translateX(-50%);z-index:3;font:400 clamp(8px,1.5vw,14px)/1 var(--px);font-size:2.3cqw;color:#000;background:#fff;padding:3px 5px;box-shadow:0 0 0 2px #000}
+.wrcnt{position:absolute;left:50%;top:-75%;transform:translateX(-50%);z-index:3;font:400 clamp(8px,1.5vw,14px)/1 var(--px);font-size:2.3cqw;color:#000;background:#fff;padding:3px 5px;box-shadow:0 0 0 2px #000}
 .wrcnt:empty{display:none}
 /* Würfelwurf, Zahl, Taler */
 .wrdice{display:flex;gap:14px;justify-content:center}
@@ -299,7 +299,7 @@ details>summary{cursor:pointer;font:400 12px/1.6 var(--px)}
 .wrrk{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:8px;align-items:center;background:var(--gui);color:var(--ink);padding:8px 10px;font:400 20px/1.1 var(--body);
   box-shadow:inset -3px -3px 0 #555,inset 3px 3px 0 #fff,0 0 0 3px #000,inset 6px 0 0 var(--c,#000)}
 .wrrk.cur{outline:3px solid var(--gold);outline-offset:2px}
-.wrrk .wrav{grid-row:1/3;font-size:28px;padding-left:6px}.wrrk .wrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrrk small{font-size:16px;color:#555;white-space:nowrap}
+.wrrk .wrav{grid-row:1/3;font-size:28px;padding-left:6px}.wrrk .wrnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrrk small{font-size:16px;color:#555}
 .wrbar{grid-column:1/3;display:block;height:8px;margin-top:6px;background:#8a8a8a;box-shadow:0 0 0 2px #000}.wrbar i{display:block;height:100%;background:var(--c,#7efc20);transition:width .6s steps(8)}
 /* Würfel aus Pixel-Augen */
 .wrdbox{display:flex;justify-content:center;margin:8px 0 14px}
@@ -389,3 +389,46 @@ button:active:not(:disabled){transform:translateY(2px);filter:brightness(.9)}
 .wrbalb button{flex:1;font-size:28px;min-height:84px;touch-action:none;user-select:none;-webkit-user-select:none}
 .wrres .head{background:#fcdb05;font:400 12px/1.5 var(--px);box-shadow:0 0 0 3px #000}
 @media (prefers-reduced-motion:reduce){.wrcd.hit,.wrword.hit,.wrclock.hit,.wrfruit span,.wrpop2{animation:none}.wrpad.lit{transform:none}}
+/* ===== Würfelreise in 3D: gekipptes Brett, Landschaft mit Parallax, stehende Figuren, 3D-Würfel ===== */
+.wrcam{--tilt:32deg;perspective:1100px;perspective-origin:50% 30%;background:#4c8a32;box-shadow:0 0 0 3px #000,6px 6px 0 3px #0005}
+.wrcam.follow{--tilt:40deg;perspective:650px}
+.wrtilt{position:relative;transform:translateY(-3%) rotateX(var(--tilt)) scale(.86);transform-style:preserve-3d}
+.wrcam .wrb{isolation:auto;z-index:0;transform-style:preserve-3d;box-shadow:0 0 0 3px #000}
+.wrcam .wrb::before{content:"";position:absolute;left:-3px;right:-3px;top:calc(100% + 3px);height:26px;background:repeating-linear-gradient(90deg,#6b4423 0 22px,#5a381b 22px 24px);transform-origin:top;transform:rotateX(-90deg);box-shadow:0 0 0 3px #000,inset 0 -6px 0 #0005}
+.wrcam .wrl{transform-style:preserve-3d}
+.wrcam .wrtk{transform:translate(-50%,-100%) rotateX(calc(-1*var(--tilt))) scale(var(--s,1))}
+.wrc.step{animation:wrstep .32s ease-out}
+@keyframes wrstep{35%{transform:translateZ(-7px);filter:brightness(1.25)}}
+.wrcam .wrc.t-Z,.wrcam .wrc.t-S{transform-style:preserve-3d}
+.wrcam .t-Z .wri,.wrcam .t-S .wri{transform-origin:50% 95%;transform:rotateX(calc(-1*var(--tilt))) translateY(-18%) scale(1.7);filter:drop-shadow(0 4px 0 #0006)}
+/* Landschaft hinter dem Brett, verschiebt sich leicht mit der Kamera */
+.wrscn{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.wrscn i{position:absolute;display:block}
+.wrscn .sky{inset:0;background:radial-gradient(#ffffff22 20%,transparent 24%) 0 0/14px 14px,linear-gradient(#4aa8f0 0,#8fd3ff 26%,#cdeffd 36%,#5e9e3e 36%,#4c8a32 100%)}
+.wrscn .sun{width:44px;height:44px;right:10%;top:5%;background:#ffe066;box-shadow:0 0 0 6px #ffe06666,0 0 0 13px #ffe06633;transform:translate(calc(var(--cx,0px)*.02),0)}
+.wrscn .mt2{left:-12%;right:-12%;top:3%;height:30%;background:#8796c4;clip-path:polygon(0 100%,7% 45%,13% 60%,22% 18%,31% 55%,40% 30%,50% 62%,60% 12%,70% 50%,79% 28%,89% 58%,95% 40%,100% 100%);transform:translate(calc(var(--cx,0px)*.04),calc(var(--cy,0px)*.02))}
+.wrscn .mt2::after{content:"";position:absolute;inset:0;background:#fff;clip-path:polygon(19% 27%,22% 18%,25% 27%,57% 22%,60% 12%,63% 22%)}
+.wrscn .mt1{left:-12%;right:-12%;top:14%;height:26%;background:#4e8a3e;clip-path:polygon(0 100%,0 55%,10% 35%,20% 50%,32% 25%,45% 48%,58% 30%,70% 52%,84% 28%,100% 50%,100% 100%);transform:translate(calc(var(--cx,0px)*.1),calc(var(--cy,0px)*.05))}
+.wrscn .cl{width:90px;height:22px;background:#fff;box-shadow:22px -12px 0 #fff,48px -4px 0 #fff,0 4px 0 #d8ecff;animation:wrcl 70s linear infinite}
+.wrscn .c1{top:6%;animation-delay:-10s}.wrscn .c2{top:15%;animation-duration:95s;animation-delay:-60s;transform:scale(.7)}.wrscn .c3{top:2%;animation-duration:120s;animation-delay:-35s;transform:scale(.5)}
+@keyframes wrcl{from{left:-25%}to{left:110%}}
+/* Wolkenschatten wandern übers Brett */
+.wrcs{position:absolute;z-index:1;width:45%;height:35%;background:radial-gradient(#00000038,transparent 68%);pointer-events:none;animation:wrcs 38s linear infinite;opacity:0}
+.wrcs.c0{top:8%}.wrcs.c1{top:50%;animation-delay:-19s;animation-duration:46s}
+@keyframes wrcs{0%{left:-5%;opacity:0}15%,85%{opacity:1}100%{left:60%;opacity:0}}
+/* 3D-Würfel */
+.wr3d{--sz:72px;display:inline-block;width:var(--sz);height:var(--sz);perspective:420px}
+.wrcube{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .3s ease}
+.wr3d.spin .wrcube{transition:transform .95s cubic-bezier(.15,.75,.3,1.08)}
+.wrcube .f{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:9%;padding:13%;background:#fafafa;box-shadow:inset -5px -5px 0 #cfcfcf,inset 4px 4px 0 #fff,0 0 0 3px #000;backface-visibility:hidden}
+.wrcube .f i{background:transparent}.wrcube .f i.on{background:#1f1f1f;box-shadow:inset -2px -2px 0 #000}.wrcube .f1 i.on{background:#d03030}
+.wrcube .f1{transform:translateZ(calc(var(--sz)/2))}.wrcube .f6{transform:rotateY(180deg) translateZ(calc(var(--sz)/2))}
+.wrcube .f2{transform:rotateY(90deg) translateZ(calc(var(--sz)/2))}.wrcube .f5{transform:rotateY(-90deg) translateZ(calc(var(--sz)/2))}
+.wrcube .f3{transform:rotateX(90deg) translateZ(calc(var(--sz)/2))}.wrcube .f4{transform:rotateX(-90deg) translateZ(calc(var(--sz)/2))}
+.wrdbox .wrdice{gap:22px}.wrdbox .wr3d{--sz:72px}.wrdbox.small .wr3d{--sz:54px}
+.wr3d.wrdrop{position:absolute;z-index:95;--sz:5cqw;min-width:20px;min-height:20px;perspective:none;transform-style:preserve-3d;transform:translate(-50%,-50%) translateZ(calc(var(--sz)/2));animation:wrfall3 .85s cubic-bezier(.35,.6,.45,1) backwards;transition:opacity .25s}
+.wr3d.wrdrop.gone{opacity:0}
+@keyframes wrfall3{0%{transform:translate(-50%,-50%) translateZ(320px)}55%{transform:translate(-50%,-50%) translateZ(calc(var(--sz)/2))}72%{transform:translate(-50%,-50%) translateZ(46px)}86%{transform:translate(-50%,-50%) translateZ(calc(var(--sz)/2))}93%{transform:translate(-50%,-50%) translateZ(12px)}}
+.wrcoin{animation-name:wrcoin3}
+@keyframes wrcoin3{0%{transform:translate(-50%,0) rotateY(0);opacity:1}45%{transform:translate(calc(-50% + var(--dx,0%)),-320%) rotateY(360deg)}100%{transform:translate(calc(-50% + var(--dx,0%)*1.5),-80%) rotateY(720deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.wrscn .cl,.wrcs,.wrc.step,.wr3d.wrdrop{animation:none!important}.wrcube,.wr3d.spin .wrcube,.wrcam .wrb{transition:none!important}}

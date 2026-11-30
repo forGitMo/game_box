@@ -214,10 +214,30 @@ async function wrAnim(V,[n,a,b,k]){const t=V.tk[n];if(!t){V.at[n]=b;return}V.foc
   for(let i=a;i!==b;){i+=dir;V.at[n]=i;wrPlace(V);if(V.cells[i])wrRe(V.cells[i],"step");if(cnt)cnt.textContent=String(Math.abs(b-i)||"");wrRe(t,dir<0?"hopb":"hop");sfx("step");await wrWait(ms)}
   if(cnt)cnt.remove();t.classList.remove("hop","hopb","walk","back");wrRing(V,b,k==="b"||k==="w"?"r":"")}
 /* Würfelwurf: Würfel fallen über der Figur aufs Brett, springen und zeigen die Zahl */
-async function wrThrow(V,ev){const c=ev.st[0],n=c?c[0]:V.cur&&V.cur.n,pos=c?c[1]:V.at[n];V.focus=n||null;wrPlace(V);
-  const[x,y]=wrXY(pos==null?0:pos),ds=ev.dice.map((v,i)=>{const d=wrCube("wrdrop");d.style.left=((x+.5)/WR_COLS*100+(ev.dice.length>1?(i?9:-9):-7))+"%";d.style.top=((y+.5)/WR_ROWS*100)+"%";wrCubeSet(d,0,0);V.layer.append(d);return d});
-  sfx("roll");wrFace(V,ev.dice,true);await wrWait(30);ds.forEach((d,j)=>wrCubeSet(d,ev.dice[j],3+j));
-  await wrWait(820);sfx("click");if(pos!=null){wrAt(V,pos,"wrnum",String(ev.die),1100,-.15);wrRing(V,pos,"")}await wrWait(650);ds.forEach(d=>d.classList.add("gone"));await wrWait(250);ds.forEach(d=>d.remove())}
+/* Würfelwurf mit Physik: Würfel fliegen schräg herein, prallen mehrmals ab (Schatten, Staub, Wackeln),
+   rollen aus und landen genau auf der gewürfelten Zahl; dann leuchtet das Ergebnis auf. */
+const wrEase=t=>1-Math.pow(1-t,3);
+function wrTumble(el,n,ms,spin,onFrame,base){base=base||"rotateX(-20deg) rotateY(24deg) ";return new Promise(res=>{const R=WR_ROT[n]||[0,0],cube=el.firstChild,t0=performance.now();cube.style.transition="none";
+  const f=now=>{const t=Math.min(1,(now-t0)/ms),k=1-wrEase(t);
+    cube.style.transform=base+"rotateX("+(R[0]-spin*360*k).toFixed(1)+"deg) rotateY("+(R[1]+spin*540*k).toFixed(1)+"deg) rotateZ("+(spin*160*k).toFixed(1)+"deg)";
+    if(onFrame)onFrame(t,now-t0);if(t<1)requestAnimationFrame(f);else{cube.style.transition="";res()}};requestAnimationFrame(f)})}
+function wrDust(V,o,dx,dy,big){for(let k=0;k<(big?9:5);k++){const a=k/(big?9:5)*Math.PI*2+Math.random()*.5,r=(big?1.4:.9)*(.7+Math.random()*.5),e=h("i",{className:"wrdust"});
+  e.style.left=o.d.style.left;e.style.top=o.d.style.top;e.style.setProperty("--bx",dx.toFixed(0)+"px");e.style.setProperty("--by",dy.toFixed(0)+"px");
+  e.style.setProperty("--mx",(Math.cos(a)*r*o.c).toFixed(0)+"px");e.style.setProperty("--my",(Math.sin(a)*r*o.c*.6).toFixed(0)+"px");V.layer.append(e);setTimeout(()=>e.remove(),700)}}
+async function wrThrow(V,ev){const c=ev.st[0],n=c?c[0]:V.cur&&V.cur.n,pos=c?c[1]:V.at[n];V.focus=n||null;wrPlace(V);await wrWait(60);
+  const[x,y]=wrXY(pos==null?0:pos),cell=(V.layer.clientWidth||280)/WR_COLS,T=1450;
+  const drops=ev.dice.map((v,i)=>{const d=wrCube("wrdrop phys"),sh=h("i",{className:"wrdsh"});d.style.left=sh.style.left=((x+.5)/WR_COLS*100+(ev.dice.length>1?(i?9:-9):-7))+"%";d.style.top=sh.style.top=((y+.5)/WR_ROWS*100)+"%";
+    d.firstChild.style.transform="rotateX(40deg) rotateY(30deg)";d.style.transform="translate(-50%,-50%) translate3d(0,0,"+(cell*4)+"px)";V.layer.append(sh,d);return{d,sh,v,i,c:cell}});
+  sfx("roll");wrFace(V,ev.dice);[...V.dice.children].forEach((d,j)=>{wrRe(d,"bnc");wrTumble(d,ev.dice[j],T-150,2+j)});
+  let quake=false;
+  await Promise.all(drops.map(o=>wrWait(o.i*130).then(()=>{let hh=cell*3.4,v=0,b=0,last=0;const sx=-(1.4+o.i*.4)*cell,sy=-(1+o.i*.2)*cell;
+    return wrTumble(o.d,o.v,T,3+o.i,(t,ms)=>{const dt=Math.min(.05,(ms-last)/1000);last=ms;const e=wrEase(Math.min(1,t*1.3)),dx=sx*(1-e),dy=sy*(1-e);
+      if(b<9){v-=cell*32*dt;hh+=v*dt;if(hh<=0){hh=0;if(-v<cell*1.6){b=9;v=0;sfx("thud")}else{wrDust(V,o,dx,dy,!b);sfx("thud");if(!quake){quake=true;wrRe(V.cam,"quake")}v=-v*.45;b++}}}
+      o.d.style.transform="translate(-50%,-50%) translate3d("+dx.toFixed(1)+"px,"+dy.toFixed(1)+"px,"+(hh+cell*.18).toFixed(1)+"px)";
+      const s=Math.max(.3,1-hh/(cell*4));o.sh.style.transform="translate(-50%,-50%) translate("+dx.toFixed(1)+"px,"+dy.toFixed(1)+"px) scale("+s.toFixed(2)+")";o.sh.style.opacity=(.15+.55*s).toFixed(2)},"rotateZ("+(o.i?-24:16)+"deg) ")})));
+  drops.forEach(o=>o.d.classList.add("shine"));sfx("ok");
+  if(pos!=null){wrAt(V,pos,"wrburst","",1300,-.1);wrAt(V,pos,"wrnum",String(ev.die),1300,-.15);wrRing(V,pos,"")}
+  await wrWait(800);drops.forEach(o=>{o.d.classList.add("gone");o.sh.classList.add("gone")});await wrWait(260);drops.forEach(o=>{o.d.remove();o.sh.remove()})}
 async function wrPlay(V){if(WRM()){V.q.forEach(ev=>{if(ev.dice&&ev.dice.length)wrFace(V,ev.dice)});V.q=[];V.ps.forEach(p=>V.at[p.n]=p.pos);wrPlace(V);V.then.splice(0).forEach(f=>f());return}
   V.busy=1;wrCam(V);try{while(V.q.length){const ev=V.q.shift();
     if(ev.die&&ev.dice&&ev.dice.length)await wrThrow(V,ev);

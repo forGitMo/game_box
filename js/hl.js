@@ -46,7 +46,7 @@ function hlStart(c){const L=LOBS[c],uids=Object.keys(L.members||{});if(!uids.len
   const sets=hlPick(L.settings.hsets);if(!sets.length)return ask("Wähle mindestens eine Kategorie.",{alert:1});
   zsInit({mode:"room",code:c,sets,base:L.settings.hbase||100,teams:uids.map(u=>({uid:u,n:L.members[u].n,av:L.members[u].av}))});
   uids.forEach(u=>{IBX[u]=Object.assign({lob:baseOf(c)},{hl:zsPayload(HL.teams.find(t=>t.uid===u))})});setStatus(c,"running");go("hl")}
-function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="place"||d.rid!==HL.rid||!Number.isInteger(d.slot)||typeof d.name!=="string")return;if(HL.teams[HL.turn].uid!==uid)return;zsPlace(d.slot,d.name)}
+function hlAct(uid,code,d){if(!HL||HL.mode!=="room"||HL.code!==code||HL.phase!=="place"||d.rid!==HL.rid||!Number.isInteger(d.slot)||typeof d.name!=="string"||d.name.length>200)return;if(HL.teams[HL.turn].uid!==uid)return;zsPlace(d.slot,d.name)}
 function hlDrop(u){if(!HL||HL.mode!=="room")return;const t=HL.teams.find(x=>x.uid===u);if(!t||!t.alive)return;if(HL.phase==="place"&&HL.teams[HL.turn]===t){t.lives=1;zsPlace(-1,null)}else{t.lives=0;t.alive=false;zsPush()}}
 function hlSettings(sp,c,L,run){const sel=L.settings.hsets||[],box=h("div",{});
   Object.keys(HLSETS()).forEach(n=>{const cb=h("input",{type:"checkbox",checked:sel.includes(n),disabled:run});cb.setAttribute("aria-label",n);cb.onchange=()=>lbUpd(c,x=>{const s=new Set(x.settings.hsets||[]);cb.checked?s.add(n):s.delete(n);x.settings.hsets=[...s]});box.append(h("label",{className:"wrow"},cb,h("span",{textContent:" "+n})))});
@@ -93,9 +93,9 @@ function hlSetupUI(b){const sets=HLSETS(),names=Object.keys(sets);hlSetupUI.sel=
       zsInit({mode:"solo",sets:sl,base:Math.max(10,parseInt(bp.value,10)||100),teams:nm.map(n=>({n}))});}})));
   const nm=h("input",{className:"cname",placeholder:"Name der Liste, z. B. Filme (Einnahmen)"}),un=h("input",{className:"cname",placeholder:"Einheit, z. B. Mio. $"}),ta=h("textarea",{className:"cname",rows:5,placeholder:"Pro Zeile: Name; Zahl\nBeispiel:\nTitanic; 2264"});
   [nm,un,ta].forEach((e,i)=>e.setAttribute("aria-label",["Listenname","Einheit","Einträge"][i]));
-  const d=h("details",{className:"panel",style:"margin-top:16px"},h("summary",{textContent:"✏️ Eigene Liste anlegen"}),nm,un,ta,h("button",{textContent:"Liste speichern",onclick:()=>{const items=ta.value.split("\n").map(l=>l.split(/;|\t/)).map(x=>[(x[0]||"").trim(),parseFloat(String(x[1]||"").replace(",","."))]).filter(x=>x[0]&&isFinite(x[1]));
-      const n=nm.value.trim();if(!n||items.length<5)return ask("Name und mindestens 5 Zeilen im Format „Name; Zahl“ nötig.",{alert:1});if(HL_BUILTIN[n])return ask("Dieser Name ist schon vergeben.",{alert:1});
-      const o=Store.lsGet("-hlsets",{});o[n]={unit:un.value.trim(),items};Store.lsSet("-hlsets",o);toast("Liste gespeichert");hlSetupUI.sel=[...(hlSetupUI.sel||[]),n];hlDraw()}}));
+  const d=h("details",{className:"panel",style:"margin-top:16px"},h("summary",{textContent:"✏️ Eigene Liste anlegen"}),nm,un,ta,h("button",{textContent:"Liste speichern",onclick:()=>{const items=ta.value.split("\n").slice(0,500).map(l=>l.split(/;|\t/)).map(x=>[clean(x[0]||"",80),parseFloat(String(x[1]||"").replace(",","."))]).filter(x=>x[0]&&isFinite(x[1])&&Math.abs(x[1])<=1e15);
+      const n=clean(nm.value,40);if(!n||items.length<5)return ask("Name und mindestens 5 Zeilen im Format „Name; Zahl“ nötig.",{alert:1});if(HL_BUILTIN[n])return ask("Dieser Name ist schon vergeben.",{alert:1});
+      const o=Store.lsGet("-hlsets",{});o[n]={unit:clean(un.value,20),items};Store.lsSet("-hlsets",o);toast("Liste gespeichert");hlSetupUI.sel=[...(hlSetupUI.sel||[]),n];hlDraw()}}));
   const mine=Object.keys(Store.lsGet("-hlsets",{}));if(mine.length)d.append(h("p",{className:"wtxt",textContent:"Eigene Listen: "+mine.join(", ")}),h("button",{className:"danger",textContent:"Alle eigenen Listen löschen",onclick:async()=>{if(await ask("Alle eigenen Listen löschen?")){Store.lsSet("-hlsets",{});hlSetupUI.sel=null;hlDraw()}}}));
   b.append(d)}
 /* ---- Spieleransicht ---- */

@@ -61,7 +61,8 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 9. Bilder werden verkleinert in IndexedDB gespeichert. Der Text-Export enthält nur Verweise; für Bilder/Audio das JSON-Backup nutzen. Spieler-Geräte erhalten Bilder bis ca. 150 KB.
 10. Manuelles Töten durch den Spielleiter löst keinen Jäger-Schuss aus. Das Mädchen bekommt nur unsichere Hinweise. Beim Dieb gibt es keine Sonderfälle über die Grundregel hinaus.
 11. Das TURN-Passwort (Metered) steht im öffentlichen Code und kann von Fremden verbraucht werden; im Metered-Dashboard erneuerbar.
-12. Nicht umgesetzt: lokale PIN für den Spielleiterbereich (wäre ohnehin nur Scheinschutz), Werwolf an einem Gerät.
+12. Schutz beim Spielleiter: pro Verbindung höchstens ca. 20 Nachrichten/s (wer dauerhaft flutet, wird getrennt), Nachrichten über 8 KB werden verworfen, Verbindungen ohne Anmeldung nach 30 s geschlossen, höchstens 60 gleichzeitig. Totenchat: max. 1 Nachricht/s und 5 in 10 s. Importierte Fragensets werden geprüft (max. 10 Zeilen, 30 Kategorien, Texte bis 2000 Zeichen, nur eingebettete Bilder/Audio, Datei bis 20 MB).
+13. Nicht umgesetzt: lokale PIN für den Spielleiterbereich (wäre ohnehin nur Scheinschutz), Werwolf an einem Gerät.
 
 ## Entwicklung/Tests
 
@@ -72,6 +73,7 @@ Bleibt ein Spieler bei „Verbinde …“, zeigt die Seite darunter den Grund (V
 - `node tests/run3.js`: Jeopardy-Punkte-Regel (halber Abzug, Klauen mit halben Punkten).
 - `node tests/run4.js`: Higher or Lower an einem Gerät (Start-Karte, Leben, falsche Karte bleibt verdeckt, Punkte pro Strahl, Endstand) und online (nur der Spieler am Zug darf ziehen, Werte werden nicht vorab gesendet).
 - `node tests/run5.js`: Werwolf-Runde nach Neuladen des Spielleiters fortsetzen (in der Nacht und während der Abstimmung).
+- `node tests/run6.js`: Ratelimiting und Eingabeprüfungen (Nachrichtenflut, zu große Nachrichten, Anmeldefrist, Namen/Chat bereinigen, Fragenset-, Backup- und TURN-Eingaben prüfen).
 
 **Echte WebRTC-Verbindungen und der manuelle Copy-Paste-Modus sind in dieser Umgebung nicht testbar** und sollten nach dem Veröffentlichen mit zwei echten Geräten geprüft werden.
 

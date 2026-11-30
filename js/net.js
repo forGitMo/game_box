@@ -12,9 +12,12 @@ const Net=(()=>{
   /* DataChannel -> Objekt mit derselben Schnittstelle wie eine PeerJS-DataConnection */
   function chan(dc){const L={data:[],close:[],error:[],open:[]};
     const o={send:x=>dc.send(JSON.stringify(x)),close:()=>{try{dc.close()}catch(e){}},get open(){return dc.readyState==="open"},on:(ev,f)=>{(L[ev]=L[ev]||[]).push(f)}};
-    dc.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}L.data.forEach(f=>f(d))};
+    dc.onmessage=e=>{if(typeof e.data!=="string"||e.data.length>MAXB)return;let d;try{d=JSON.parse(e.data)}catch(x){return}L.data.forEach(f=>f(d))};
     dc.onclose=()=>L.close.forEach(f=>f());dc.onerror=()=>L.error.forEach(f=>f());return o}
   const okPid=p=>typeof p==="string"&&/^[a-z0-9]{6,32}$/.test(p);
+  /* Schutz für den Host: Ratelimit pro Verbindung (Token-Bucket), Größenlimit, Anmeldefrist, Verbindungs-Obergrenze */
+  const LIM={rate:20,burst:40,flood:100,floodWin:10000,maxBytes:8192,helloMs:30000,maxConns:60};const MAXB=LIM.maxBytes*4;
+  const tooBig=d=>{try{return JSON.stringify(d).length>LIM.maxBytes}catch(x){return true}};
 
   /* ---------- Host ---------- */
   function host(code,cb,opt){return new Promise((resolve,reject)=>{
@@ -26,18 +29,24 @@ const Net=(()=>{
       online:pid=>{const e=conns.get(pid);return !!(e&&e.ok)},
       kick(pid){const e=conns.get(pid);if(e){e.ok=false;conns.delete(pid);try{e.c.close()}catch(x){}}},
       close(){closed=true;clearInterval(sweep);conns.forEach(e=>{try{e.c.close()}catch(x){}});try{peer.destroy()}catch(x){}},
-      async manualOffer(){const pc=new RTCPeerConnection({iceServers:iceList()}),dc=pc.createDataChannel("spielebox");attach(chan(dc));
+      async manualOffer(){const pc=new RTCPeerConnection({iceServers:iceList()}),dc=pc.createDataChannel("spielebox");attach(chan(dc),true);
         await pc.setLocalDescription(await pc.createOffer());await gather(pc);
         return {offer:enc(desc(pc.localDescription)),accept:async a=>{await pc.setRemoteDescription(dec(a))}}}};
-    function attach(c){let pid=null;
-      c.on("data",d=>{if(!d||typeof d!=="object")return;
-        if(!pid){if(d.t==="hello"&&okPid(d.pid)){pid=d.pid;const old=conns.get(pid);if(old&&old.c!==c){try{old.c.close()}catch(x){}}conns.set(pid,{c,ok:true,last:now()});cb.onStatus&&cb.onStatus(pid,true);cb.onMsg(pid,{t:"hello"})}return}
+    const raw=new Set();
+    function attach(c,manual){let pid=null,tok=LIM.burst,tt=now(),drops=0,dw=now();
+      if(raw.size>=LIM.maxConns){try{c.close()}catch(x){}return}
+      raw.add(c);const hto=manual?0:setTimeout(()=>{if(!pid){raw.delete(c);try{c.close()}catch(x){}}},LIM.helloMs);
+      c.on("data",d=>{const t=now();tok=Math.min(LIM.burst,tok+(t-tt)*LIM.rate/1000);tt=t;
+        if(tok<1){if(t-dw>LIM.floodWin){dw=t;drops=0}if(++drops>LIM.flood){gone();try{c.close()}catch(x){}}return}
+        tok--;
+        if(!d||typeof d!=="object"||Array.isArray(d)||typeof d.t!=="string"||tooBig(d))return;
+        if(!pid){if(d.t==="hello"&&okPid(d.pid)){clearTimeout(hto);pid=d.pid;const old=conns.get(pid);if(old&&old.c!==c){try{old.c.close()}catch(x){}}conns.set(pid,{c,ok:true,last:now()});cb.onStatus&&cb.onStatus(pid,true);cb.onMsg(pid,{t:"hello"})}return}
         const e=conns.get(pid);if(!e||e.c!==c)return;e.last=now();
         if(d.t==="ping"){try{c.send({t:"pong"})}catch(x){}return}
         cb.onMsg(pid,d)});
-      const gone=()=>{if(!pid)return;const e=conns.get(pid);if(e&&e.c===c&&e.ok){e.ok=false;cb.onStatus&&cb.onStatus(pid,false)}};
+      function gone(){raw.delete(c);clearTimeout(hto);if(!pid)return;const e=conns.get(pid);if(e&&e.c===c&&e.ok){e.ok=false;cb.onStatus&&cb.onStatus(pid,false)}}
       c.on("close",gone);c.on("error",gone)}
-    peer.on("connection",attach);
+    peer.on("connection",c=>attach(c));
     peer.on("open",()=>{opened=true;cb.onBroker&&cb.onBroker(true);resolve(H)});
     peer.on("error",e=>{if(!opened){try{peer.destroy()}catch(x){}reject(e)}else cb.onError&&cb.onError(e)});
     peer.on("disconnected",()=>{if(!closed&&opened){cb.onBroker&&cb.onBroker(false);try{peer.reconnect()}catch(x){}}});
@@ -75,5 +84,5 @@ const Net=(()=>{
     hb=setInterval(()=>{if(ch&&ch.open){if(now()-last>14000){ch.close();return}try{ch.send({t:"ping"})}catch(x){}}},4000);
     return {answer:enc(desc(pc.localDescription)),send(o){try{if(ch&&ch.open){ch.send(o);return true}}catch(x){}return false},close(){clearInterval(hb);try{ch&&ch.close()}catch(x){}try{pc.close()}catch(x){}}}}
 
-  return {host,join,joinManual,enc,dec,setTurn};
+  return {host,join,joinManual,enc,dec,setTurn,LIM};
 })();

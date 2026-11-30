@@ -20,11 +20,27 @@ const DEF={rows:5,step:100,cats:[
 const $=id=>document.getElementById(id);
 const h=(t,p={},...k)=>{const e=document.createElement(t);Object.assign(e,p);k.forEach(x=>e.append(x));return e};
 const clone=o=>JSON.parse(JSON.stringify(o));
+/* Eingabeprüfung: Steuer-, Null-Breiten- und Bidi-Zeichen entfernen, kürzen */
+const clean=(s,max)=>typeof s!=="string"?"":s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,"").trim().slice(0,max).trim();
+const LIMS={rows:10,cats:30,step:100000,txt:2000,cat:60,file:20*1048576,backup:300*1048576};
+/* Fragenset aus fremder Quelle (Datei, Text) prüfen und bereinigen. Gibt null zurück, wenn unbrauchbar. */
+function sanitizeSet(s){if(!s||typeof s!=="object"||!Array.isArray(s.cats)||!s.cats.length||s.cats.length>LIMS.cats)return null;
+  const rows=Number(s.rows),step=Number(s.step);if(!Number.isInteger(rows)||rows<1||rows>LIMS.rows||!Number.isInteger(step)||step<1||step>LIMS.step)return null;
+  const tx=v=>typeof v==="string"?v.slice(0,LIMS.txt):typeof v==="number"&&isFinite(v)?String(v):"";
+  const ref=v=>/^idb:[\w-]{1,64}$/.test(v);
+  const img=v=>typeof v==="string"&&ref(v)?v:typeof v==="string"&&/^data:image\/(png|jpeg|gif|webp|svg\+xml|avif|bmp)(;[\w.+-]+=[\w.+-]+)*;base64,[A-Za-z0-9+/=\s]+$/.test(v)?v:"";
+  const aud=v=>typeof v!=="string"?"":ref(v)?v:/^data:audio\/[\w.+-]+(;[\w.+-]+=[\w.+-]+)*;base64,[A-Za-z0-9+/=\s]+$/.test(v)?v:/^tts:[A-Za-z-]{2,10}\|/.test(v)?v.slice(0,LIMS.txt):"";
+  const typ=v=>typeof v!=="string"?"":v==="est"?v:v.startsWith("mc:")?v.slice(0,LIMS.txt):"";
+  const cats=[];for(const c of s.cats){if(!c||typeof c!=="object"||typeof c.n!=="string"||!Array.isArray(c.q))return null;
+    const q=[];for(const x of c.q.slice(0,LIMS.rows)){if(!Array.isArray(x))return null;q.push([tx(x[0]),tx(x[1]),img(x[2]),aud(x[3]),typ(x[4])])}
+    cats.push({n:clean(c.n,LIMS.cat)||"Kategorie",q})}
+  const t=Number(s.time),f=s.fin&&typeof s.fin==="object"?s.fin:{};
+  return {rows,step,time:Number.isInteger(t)&&t>=5&&t<=600?t:30,cats,fin:{k:tx(f.k),q:tx(f.q),a:tx(f.a)}}}
 function valid(s){return s&&s.rows>0&&s.step>0&&Array.isArray(s.cats)&&s.cats.length>0&&s.cats.every(c=>typeof c.n==="string"&&Array.isArray(c.q)&&c.q.every(x=>Array.isArray(x)))}
 let sets,curName;
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY+"-sets"));if(s&&s.all&&valid(s.all[s.cur])){sets=s.all;curName=s.cur;return sets[curName]}}catch(e){}let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}sets={"Beispiel":valid(old)?old:clone(DEF)};curName="Beispiel";return sets[curName]}
 function save(){sets[curName]=cfg;try{localStorage.setItem(KEY+"-sets",JSON.stringify({cur:curName,all:sets}));Store.lsOk(true)}catch(e){Store.lsOk(false);toast("⚠ Speichern fehlgeschlagen – Speicher voll? Exportiere ein Backup (⚙ Einstellungen).")}}
-function fix(){cfg.time=cfg.time>0?cfg.time:30;cfg.fin=cfg.fin||{k:"",q:"",a:""};cfg.cats.forEach(c=>{for(let i=0;i<cfg.rows;i++){const x=c.q[i]||[];c.q[i]=[String(x[0]||""),String(x[1]||""),typeof x[2]==="string"?x[2]:"",typeof x[3]==="string"?x[3]:"",typeof x[4]==="string"?x[4]:""]}})}
+function fix(){cfg.rows=Math.min(LIMS.rows,Math.max(1,Math.floor(cfg.rows)||5));cfg.time=cfg.time>0?cfg.time:30;cfg.fin=cfg.fin||{k:"",q:"",a:""};cfg.cats.forEach(c=>{for(let i=0;i<cfg.rows;i++){const x=c.q[i]||[];c.q[i]=[String(x[0]||""),String(x[1]||""),typeof x[2]==="string"?x[2]:"",typeof x[3]==="string"?x[3]:"",typeof x[4]==="string"?x[4]:""]}})}
 let cfg=load(),used=new Set(),cur,active=0,tmr,mute=false,ac;
 const SK=KEY+"-state";
 function saveState(){try{localStorage.setItem(SK,JSON.stringify({set:curName,used:[...used],teams,active}))}catch(e){}}
@@ -187,9 +203,9 @@ Object.keys(PACKS).forEach(n=>$("packSel").append(h("option",{value:n,textConten
 const refData=async r=>{if(!r||!r.startsWith("idb:"))return r;try{const b=await aGet(r.slice(4));return b?await blobData(b):""}catch(e){return ""}};
 $("outF").onclick=async()=>{const k=clone(cfg);for(const c of k.cats)for(const q of c.q){q[2]=await refData(q[2]);q[3]=await refData(q[3])}dl("fragenset-"+curName.replace(/[^\w-]+/g,"_")+".json",JSON.stringify({app:"spielebox-set",name:curName,set:k}))};
 $("inF").onclick=()=>$("inFile").click();
-$("inFile").onchange=async()=>{const f=$("inFile").files[0];$("inFile").value="";if(!f)return;try{const o=JSON.parse(await f.text()),s=o&&o.app==="spielebox-set"?o.set:o;if(!valid(s))throw 0;
+$("inFile").onchange=async()=>{const f=$("inFile").files[0];$("inFile").value="";if(!f)return;if(f.size>LIMS.file)return ask("Die Datei ist zu groß (höchstens 20 MB).",{alert:1});try{const o=JSON.parse(await f.text()),s=sanitizeSet(o&&o.app==="spielebox-set"?o.set:o);if(!s)throw 0;
   for(const c of s.cats)for(const q of c.q){for(const i of [2,3]){if(typeof q[i]==="string"&&q[i].startsWith("data:")&&(i===3||q[i].startsWith("data:audio"))){const id=(i===3?"a":"i")+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await aPut(id,await(await fetch(q[i])).blob());q[i]="idb:"+id}else if(i===2&&q[i].startsWith("data:image/jpeg")){const id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await aPut(id,await(await fetch(q[i])).blob());q[i]="idb:"+id}}}
-  let n=(o&&o.name)||f.name.replace(/\.json$/,"");while(sets[n])n+=" (neu)";sets[n]=s;useSet(n);toast("Set geladen: "+n)}catch(e){ask("Die Datei ist kein gültiges Fragenset.",{alert:1})}};
+  let n=clean(o&&o.name,40)||clean(f.name.replace(/\.json$/,""),40)||"Import";while(sets[n])n+=" (neu)";sets[n]=s;useSet(n);toast("Set geladen: "+n)}catch(e){ask("Die Datei ist kein gültiges Fragenset.",{alert:1})}};
 $("toEdit").onclick=()=>view("editor");
 $("startGame").onclick=()=>{newRound();view("game")};
 $("addCat").onclick=()=>{cfg.cats.push({n:"Neue Kategorie",q:[]});fix();save();drawEditor();window.scrollTo(0,document.body.scrollHeight)};
@@ -197,7 +213,7 @@ $("rowPlus").onclick=()=>{if(cfg.rows<10){cfg.rows++;save();drawEditor()}};
 $("rowMinus").onclick=()=>{if(cfg.rows>1){cfg.rows--;save();drawEditor()}};
 $("step").onchange=()=>{const v=parseInt($("step").value,10);if(v>0){cfg.step=v;save()}drawEditor()};
 $("out").onclick=()=>{$("io").value=JSON.stringify(cfg,null,1)};
-$("in").onclick=()=>{try{const s=JSON.parse($("io").value);if(!valid(s))throw 0;cfg=s;fix();save();drawEditor();ask("Fragenset geladen.",{alert:1})}catch(e){ask("Der Text ist kein gültiges Fragenset.",{alert:1})}};
+$("in").onclick=()=>{try{if($("io").value.length>LIMS.file)throw 0;const s=sanitizeSet(JSON.parse($("io").value));if(!s)throw 0;cfg=s;fix();save();drawEditor();ask("Fragenset geladen.",{alert:1})}catch(e){ask("Der Text ist kein gültiges Fragenset.",{alert:1})}};
 $("def").onclick=async()=>{if(await ask("Deine Fragen durch die Beispielfragen ersetzen?")){cfg=clone(DEF);save();drawEditor()}};
 
 const WR={Werwolf:"Wacht nachts auf und frisst ein Opfer. Ziel: alle Dorfbewohner besiegen.",Dorfbewohner:"Hat keine Sonderfähigkeit. Ziel: alle Werwölfe finden.",Seherin:"Erfährt jede Nacht die Rolle einer Person.",Hexe:"Hat einen Heil- und einen Gifttrank, je einmal im Spiel.",Jäger:"Nimmt beim Tod eine Person mit in den Tod.",Amor:"Verbindet in der ersten Nacht zwei Liebende. Stirbt eine, stirbt auch die andere.",Urwolf:"Gehört zu den Werwölfen. Einmal im Spiel darf er das Opfer infizieren: Es stirbt nicht, sondern wird selbst zum Werwolf.",Beschützer:"Schützt jede Nacht eine Person vor den Werwölfen, nie zweimal dieselbe hintereinander.",Mädchen:"Spähst nachts durch einen Spalt und bekommst manchmal einen unsicheren Hinweis auf einen Werwolf.",Bürgermeister:"Ist öffentlich bekannt. Seine Stimme zählt bei Abstimmungen doppelt.",Dieb:"Darf in der ersten Nacht eine von zwei übrigen Karten nehmen und tauscht seine Rolle."};
@@ -356,25 +372,27 @@ function onMsg(code,pid,d){UCODE[pid]=code;const L=LOBS[code];if(!L)return;
   if(d.t==="hello"){if(!L.members[pid])IBX[pid]={};ibSet(pid,{});if(L.members[pid])ibLobby(code)}
   else if(d.t==="join")onJoin(code,pid,d);
   else if(d.t==="leave")removeMember(code,pid,"left");
-  else if(d.t==="act"){if(d.k==="hl")hlAct(pid,code,d);else onAct(pid,code,d)}}
+  else if(d.t==="act"&&typeof d.k==="string"){if(d.k==="hl")hlAct(pid,code,d);else onAct(pid,code,d)}}
 function onJoin(code,uid,d){const L=LOBS[code],no=m=>{IBX[uid]={lob:null,msg:m};ibSet(uid,{})};
   if(!L||L.status==="closed")return no("Diese Lobby gibt es nicht oder sie ist geschlossen.");
   if((L.banned||[]).includes(uid))return no("Du wurdest vom Spielleiter aus dieser Lobby entfernt.");
   if(L.members[uid]){ibLobby(code);return}
   if(L.status==="running")return no("Das Spiel läuft schon. Warte auf die nächste Runde.");
   if(Object.keys(L.members).length>=L.max)return no("Die Lobby ist voll.");
-  const base=String(d.name||"Spieler").replace(/[\u0000-\u001f]/g,"").trim().slice(0,20)||"Spieler",names=Object.values(L.members).map(m=>m.n.toLowerCase());let n=base,i=2;while(names.includes(n.toLowerCase()))n=base+" "+i++;
+  const base=clean(d.name,20)||"Spieler",names=Object.values(L.members).map(m=>m.n.toLowerCase());let n=base,i=2;while(names.includes(n.toLowerCase()))n=base+" "+i++;
   L.members[uid]={n,av:AVS.includes(d.av)?d.av:"🙂",col:COLS.includes(d.col)?d.col:"#3498db"};IBX[uid]={};ibLobby(code);if(!$("adm").hidden)admDraw()}
 function removeMember(c,u,why){const L=LOBS[c];if(!L||!L.members||!L.members[u])return;if(HL&&HL.code===c)hlDrop(u);delete L.members[u];if(why==="kick")L.banned=[...(L.banned||[]),u];
   IBX[u]={lob:null,msg:why==="kick"?"Du wurdest vom Spielleiter entfernt.":"Du hast die Lobby verlassen."};ibSet(u,{});if(why==="kick")setTimeout(()=>{HOSTS[c]&&HOSTS[c].kick(u)},500);
   if(W&&W.code===c&&W.started&&!W.over){const p=W.p.find(x=>x.uid===u);if(p){p.alive=false;delete W.dev[p.n];if(W.aw)W.aw.devs=W.aw.devs.filter(x=>x!==u);wSave();if(W.last)paint(W.last)}}
   if(JL&&JL.code===c){const ti=JL.teamOf[u];if(ti!=null){teams[ti].uids=(teams[ti].uids||[]).filter(x=>x!==u);delete JL.teamOf[u];drawTeams()}}
   ibLobby(c);if(!$("adm").hidden)admDraw()}
+/* Ratelimit Totenchat: höchstens 1 Nachricht pro Sekunde und 5 in 10 Sekunden pro Spieler */
+const CHATT={};function chatOk(u,t=Date.now()){const l=(CHATT[u]||[]).filter(x=>t-x<10000);if(l.length>=5||(l.length&&t-l[l.length-1]<1000)){CHATT[u]=l;return false}l.push(t);CHATT[u]=l;return true}
 function onAct(uid,code,d){
   if(d.k==="act"&&W&&W.code===code&&W.started&&Number.isInteger(d.id)&&Number.isInteger(d.i))wAct({pid:uid,id:d.id,i:d.i});
-  else if(d.k==="chat"&&W&&W.code===code&&W.started&&typeof d.text==="string"){const p=W.p.find(x=>x.uid===uid);if(p&&!p.alive){W.chat=[{n:p.n,t:d.text.slice(0,140)},...(W.chat||[])].slice(0,30);W.p.filter(x=>!x.alive&&x.uid).forEach(x=>ibSet(x.uid,{chat:W.chat}));if(!$("ww").hidden&&W.last)paint(W.last)}}
+  else if(d.k==="chat"&&W&&W.code===code&&W.started&&typeof d.text==="string"){const p=W.p.find(x=>x.uid===uid),t=clean(d.text,140);if(p&&!p.alive&&t&&chatOk(uid)){W.chat=[{n:p.n,t},...(W.chat||[])].slice(0,30);W.p.filter(x=>!x.alive&&x.uid).forEach(x=>ibSet(x.uid,{chat:W.chat}));if(!$("ww").hidden&&W.last)paint(W.last)}}
   else if((d.k==="pick"||d.k==="est")&&JL&&JL.code===code&&JL.open&&d.cid===JL.cid&&JL.teamOf[uid]!=null&&JL.cur&&JL.cur.T){const T=JL.cur.T;
-    if(d.k==="pick"&&T.k==="mc"&&Number.isInteger(d.i)&&d.i>=0&&d.i<T.opts.length)JL.picks[uid]=d.i;else if(d.k==="est"&&T.k==="est"&&typeof d.v==="number"&&isFinite(d.v))JL.est[uid]=d.v;else return;
+    if(d.k==="pick"&&T.k==="mc"&&Number.isInteger(d.i)&&d.i>=0&&d.i<T.opts.length)JL.picks[uid]=d.i;else if(d.k==="est"&&T.k==="est"&&typeof d.v==="number"&&isFinite(d.v)&&Math.abs(d.v)<=1e15)JL.est[uid]=d.v;else return;
     const n=Object.keys(T.k==="mc"?JL.picks:JL.est).length;$("buzzMsg").hidden=false;$("buzzMsg").textContent="📝 "+n+"/"+Object.keys(JL.teamOf).length+" haben geantwortet"}
   else if(d.k==="buzz"&&JL&&JL.code===code&&JL.open&&d.cid===JL.cid&&JL.teamOf[uid]!=null&&!JL.buzz.includes(uid)){JL.buzz.push(uid);
     if(JL.buzz.length===1){const L=LOBS[JL.code],ti=JL.teamOf[uid],nm=((L&&L.members||{})[uid]||{}).n||"?";active=ti;drawTeams();$("buzzMsg").hidden=false;$("buzzMsg").textContent="🔔 "+nm+" ("+teams[ti].name+") hat zuerst gebuzzert!";sfx("ok");jPush({ph:"lock",cid:JL.cid,by:nm,q:JL.last.q,cat:JL.last.cat,val:JL.last.val})}}}
@@ -502,7 +520,7 @@ function plProfile(b){const pr=PRF();PM.av=PM.av||(pr&&pr.av)||AVS[0];PM.col=PM.
     h("div",{className:"picks"},...AVS.map(a=>h("button",{textContent:a,className:a===PM.av?"sel":"",onclick:()=>{PM.av=a;plDraw()}}))),
     h("div",{className:"picks"},...COLS.map(k=>{const x=h("button",{className:"sw"+(k===PM.col?" sel":""),style:"background:"+k,onclick:()=>{PM.col=k;plDraw()}});x.setAttribute("aria-label","Farbe wählen");return x})),
     h("p",{className:"wtxt",textContent:PM.msg||""}),
-    h("button",{textContent:"💾 Speichern",onclick:()=>{const n=(inp.value||"").replace(/[\u0000-\u001f]/g,"").trim().slice(0,20);if(n.length<2){PM.msg="Der Benutzername braucht mindestens 2 Zeichen.";return plDraw()}
+    h("button",{textContent:"💾 Speichern",onclick:()=>{const n=clean(inp.value||"",20);if(n.length<2){PM.msg="Der Benutzername braucht mindestens 2 Zeichen.";return plDraw()}
       if(!Store.lsSet("-profile",{name:n,av:PM.av,col:PM.col})){PM.msg="Speichern fehlgeschlagen (Speicher voll oder gesperrt).";return plDraw()}PM={jm:PM.jm};plDraw();tryPre()}}));
   if(pr)c.append(h("button",{textContent:"Abbrechen",onclick:()=>{PM={jm:PM.jm};plDraw()}}));b.append(c)}
 function plJoinForm(b){const inp=h("input",{className:"cname",maxLength:8,placeholder:"Einladungscode",value:PM.code||(PRE?PRE.code:"")});inp.setAttribute("aria-label","Einladungscode");inp.oninput=()=>{const c=normCode(inp.value);if(c!==inp.value)inp.value=c;PM.code=c};
@@ -555,12 +573,13 @@ async function drawStorage(){const s=await Store.status(),lb=Store.lsGet("-lastb
   e.textContent="Speicher: "+mb(s.usage)+" von ca. "+mb(s.quota)+" belegt · "+(s.persistent===true?"dauerhaft gesichert":s.persistent===false?"Browser darf bei Platzmangel löschen":"Status unbekannt")+(s.ok===false?" · ⚠ letzter Schreibversuch fehlgeschlagen":"")+"\n"+(lb?"Letztes Backup: "+new Date(lb).toLocaleString("de-DE")+(Date.now()-lb>2592e6?" (älter als 30 Tage – bitte neues Backup!)":""):"Noch kein Backup erstellt. Lege regelmäßig eins an.")}
 async function doExport(){try{const o=await Store.exportAll(true);dl("spielebox-backup-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(o));Store.lsSet("-lastbackup",Date.now());toast("Backup gespeichert");drawStorage()}catch(e){ask("Export fehlgeschlagen: "+(e&&e.message||e),{alert:1})}}
 $("impb").onclick=()=>$("impf").click();
-$("impf").onchange=async()=>{const f=$("impf").files[0];$("impf").value="";if(!f)return;
+$("impf").onchange=async()=>{const f=$("impf").files[0];$("impf").value="";if(!f)return;if(f.size>LIMS.backup)return ask("Die Sicherung ist zu groß (höchstens 300 MB).",{alert:1});
   try{const o=JSON.parse(await f.text());if(!o||o.app!=="spielebox")throw new Error("Das ist keine Spielebox-Sicherung.");
     if(!await ask("Sicherung einlesen? Gleiche Daten in diesem Browser (Fragensets, Profil, Statistik) werden überschrieben."))return;
     await Store.importAll(o);toast("Import fertig – lade neu …");setTimeout(()=>location.reload(),700)}catch(e){ask("Import fehlgeschlagen: "+(e&&e.message||"Datei ungültig"),{alert:1})}};
 const TU=()=>Store.lsGet("-turn",{});Net.setTurn(TU());
-$("turnSave").onclick=()=>{const o={urls:$("turnUrl").value.trim(),username:$("turnUser").value.trim(),credential:$("turnPass").value};Store.lsSet("-turn",o);Net.setTurn(o);toast(o.urls?"TURN-Server gespeichert":"TURN-Server entfernt")};
+$("turnSave").onclick=()=>{const o={urls:$("turnUrl").value.trim().slice(0,500),username:$("turnUser").value.trim().slice(0,200),credential:$("turnPass").value.slice(0,200)};
+  if(o.urls&&!o.urls.split(/[\s,]+/).filter(Boolean).every(u=>/^(stun|turns?):[^\s"'<>]+$/i.test(u)))return ask("Ungültige Server-Adresse. Erlaubt sind nur Adressen, die mit stun:, turn: oder turns: beginnen.",{alert:1});Store.lsSet("-turn",o);Net.setTurn(o);toast(o.urls?"TURN-Server gespeichert":"TURN-Server entfernt")};
 (()=>{const o=TU();$("turnUrl").value=o.urls||"";$("turnUser").value=o.username||"";$("turnPass").value=o.credential||""})();
 $("rstb").onclick=async()=>{if(!await ask("ALLE lokalen Daten dieser Spielebox löschen (Fragensets, Bilder, Audio, Profil, Statistik)? Das kann nicht rückgängig gemacht werden. Erstelle vorher ein Backup!"))return;
   if(await ask("Wirklich alles löschen?")){await Store.resetAll();location.hash="";location.reload()}};

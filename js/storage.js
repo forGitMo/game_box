@@ -18,7 +18,10 @@ const Store=(()=>{
   async function exportAll(withMedia=true){const ls={};lsKeys().forEach(k=>ls[k]=localStorage.getItem(k));const media={};
     if(withMedia){try{for(const k of await mediaKeys()){const b=await mediaGet(k);if(b)media[k]=await toB64(b)}}catch(e){}}
     return {app:"spielebox",format:1,exported:new Date().toISOString(),ls,media}}
-  async function importAll(o){if(!o||o.app!=="spielebox"||!o.ls)throw new Error("Keine gültige Spielebox-Sicherung.");
+  /* Sicherung vor dem Einlesen prüfen: nur Text-Werte unter eigenem Präfix, Medien nur als data:-URL mit harmlosem Schlüssel */
+  const okBackup=o=>!!o&&typeof o==="object"&&o.app==="spielebox"&&!!o.ls&&typeof o.ls==="object"&&!Array.isArray(o.ls)&&Object.keys(o.ls).some(k=>k.startsWith(PFX))&&Object.entries(o.ls).every(([k,v])=>!k.startsWith(PFX)||typeof v==="string")
+    &&(o.media==null||(typeof o.media==="object"&&Object.entries(o.media).every(([k,v])=>/^[\w-]{1,64}$/.test(k)&&typeof v==="string"&&v.startsWith("data:"))));
+  async function importAll(o){if(!okBackup(o))throw new Error("Keine gültige Spielebox-Sicherung.");
     lsKeys().forEach(k=>localStorage.removeItem(k));Object.entries(o.ls).forEach(([k,v])=>{if(k.startsWith(PFX)&&typeof v==="string")localStorage.setItem(k,v)});
     if(o.media){for(const [k,v] of Object.entries(o.media)){try{await mediaPut(k,await fromB64(v))}catch(e){}}}}
   async function resetAll(){lsKeys().forEach(k=>localStorage.removeItem(k));try{await mediaClear()}catch(e){}}
